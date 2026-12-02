@@ -4,6 +4,8 @@
 export const ENDPOINTS = {
   AUTH: {
     LOGIN: '/auth/login',
+    // Crea la contraseña de una cuenta con el código que llega por correo.
+    SET_PASSWORD: '/v1/auth/set-password', // pendiente de acordar con equipo web
   },
   CLIENTS: {
     ME: '/clientes/me',

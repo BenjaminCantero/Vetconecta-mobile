@@ -7,6 +7,7 @@
 // - login
 // - registro
 // - recuperación de contraseña
+// - creación de contraseña con código del correo
 // - logout
 //
 // No conoce Axios, fetch, endpoints ni AsyncStorage.
@@ -46,6 +47,16 @@ export interface PasswordResetData {
 }
 
 // -----------------------------------------------------------------------------
+// CREAR CONTRASEÑA CON CÓDIGO DEL CORREO
+// -----------------------------------------------------------------------------
+
+export interface SetPasswordData {
+  email: string;
+  code: string;
+  password: string;
+}
+
+// -----------------------------------------------------------------------------
 // CONTRATO DEL REPOSITORIO
 // -----------------------------------------------------------------------------
 
@@ -59,6 +70,10 @@ export interface AuthRepository {
   register: (data: RegisterData) => Promise<void>;
 
   requestPasswordReset: (data: PasswordResetData) => Promise<void>;
+
+  // Crea la contraseña con el código del correo. No inicia sesión: después
+  // el dueño entra por el login de siempre.
+  setPassword: (data: SetPasswordData) => Promise<void>;
 
   getStoredUser: () => Promise<User | null>;
 
@@ -168,6 +183,18 @@ export function useAuth(authRepository: AuthRepository) {
   );
 
   // ---------------------------------------------------------------------------
+  // CREAR CONTRASEÑA
+  // ---------------------------------------------------------------------------
+  //
+  // No usa isLoading: RootNavigator deja de renderizar mientras isLoading es
+  // true y se perdería la pantalla. La pantalla maneja su propio estado de carga.
+
+  const setPassword = useCallback(
+    (data: SetPasswordData) => authRepository.setPassword(data),
+    [authRepository],
+  );
+
+  // ---------------------------------------------------------------------------
   // LOGOUT
   // ---------------------------------------------------------------------------
 
@@ -195,6 +222,8 @@ export function useAuth(authRepository: AuthRepository) {
     register,
 
     requestPasswordReset,
+
+    setPassword,
 
     logout,
   };

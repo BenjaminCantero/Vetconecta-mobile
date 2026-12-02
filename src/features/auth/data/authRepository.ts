@@ -13,8 +13,16 @@
 // POST /v1/auth/password-reset
 // POST /v1/auth/logout
 // POST /v1/auth/refresh
+// POST /v1/auth/set-password
 
+import { isAxiosError } from 'axios';
+
+import { ENDPOINTS } from '../../../core/api/endpoints';
+import { httpClient } from '../../../core/api/httpClient';
+import { toHttpError } from '../../../core/api/httpError';
 import { onSessionExpired } from '../../../core/api/sessionEvents';
+import { ENV } from '../../../core/config/env';
+import { isOnline } from '../../../core/network/connectivity';
 import { StorageKeys, asyncStorage } from '../../../core/storage/asyncStorage';
 import { secureStorage } from '../../../core/storage/secureStorage';
 import { clearSessionData, removeLegacySessionData } from '../../../core/storage/sessionStorage';
@@ -24,11 +32,38 @@ import type {
   Credentials,
   RegisterData,
   PasswordResetData,
+  SetPasswordData,
 } from '../domain/useAuth';
+import {
+  ExpiredSetupCodeError,
+  InvalidSetupCodeError,
+  PasswordAlreadySetError,
+} from '../domain/authErrors';
 
 import type { User } from '../domain/User';
 
-import type { LoginResponseDto, RegisterRequestDto, PasswordResetRequestDto } from './authDto';
+import type {
+  LoginResponseDto,
+  RegisterRequestDto,
+  PasswordResetRequestDto,
+  SetPasswordRequestDto,
+} from './authDto';
+import { MOCK_EXPIRED_SETUP_CODE, MOCK_SETUP_CODE } from './authMock';
+
+const SET_PASSWORD_ERROR_MESSAGES = {
+  fallback: 'No pudimos crear tu contraseña. Inténtalo nuevamente.',
+};
+
+// 400 y 422: código incorrecto. 410: vencido. 409: la cuenta ya tenía contraseña.
+function toSetPasswordError(error: unknown): Error {
+  if (isAxiosError(error)) {
+    const status = error.response?.status;
+    if (status === 400 || status === 422) return new InvalidSetupCodeError();
+    if (status === 410) return new ExpiredSetupCodeError();
+    if (status === 409) return new PasswordAlreadySetError();
+  }
+  return toHttpError(error, SET_PASSWORD_ERROR_MESSAGES);
+}
 
 // -----------------------------------------------------------------------------
 // MAPPERS
@@ -153,6 +188,35 @@ export const authRepository: AuthRepository = {
     console.log('Recuperación de contraseña simulada:', request);
 
     await new Promise<void>((resolve) => setTimeout(resolve, 800));
+  },
+
+  // ---------------------------------------------------------------------------
+  // CREAR CONTRASEÑA CON CÓDIGO DEL CORREO
+  // ---------------------------------------------------------------------------
+
+  async setPassword(data: SetPasswordData) {
+    if (!(await isOnline())) {
+      throw new Error('Sin conexión. Conéctate a internet para crear tu contraseña.');
+    }
+
+    const request: SetPasswordRequestDto = {
+      email: data.email.trim().toLowerCase(),
+      code: data.code.trim(),
+      password: data.password,
+    };
+
+    if (ENV.USE_MOCKS) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 600));
+      if (request.code === MOCK_EXPIRED_SETUP_CODE) throw new ExpiredSetupCodeError();
+      if (request.code !== MOCK_SETUP_CODE) throw new InvalidSetupCodeError();
+      return;
+    }
+
+    try {
+      await httpClient.post(ENDPOINTS.AUTH.SET_PASSWORD, request);
+    } catch (error) {
+      throw toSetPasswordError(error);
+    }
   },
 
   // ---------------------------------------------------------------------------

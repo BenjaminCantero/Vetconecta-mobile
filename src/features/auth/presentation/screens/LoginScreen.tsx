@@ -16,9 +16,10 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import { colors } from '../../../../core/theme/colors';
 import { fonts } from '../../../../core/theme/typography';
 import { isValidEmail } from '../../../../shared/utils/validators';
@@ -35,10 +36,12 @@ interface FieldErrors {
 export default function LoginScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  // Desde CreatePassword llegan el correo y el aviso de contraseña creada.
+  const route = useRoute<RouteProp<RootStackParamList, 'Login'>>();
 
   const { login, isLoading } = useAuthSession();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(route.params?.email ?? '');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -100,6 +103,15 @@ export default function LoginScreen() {
           <Text style={styles.subtitle}>
             Entra con el correo que registraste en tu clínica veterinaria.
           </Text>
+
+          {route.params?.passwordCreated && (
+            <View style={styles.successBox} accessibilityLiveRegion="polite">
+              <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+              <Text style={styles.successText}>
+                Contraseña creada. Ingresa con tu correo y tu nueva contraseña.
+              </Text>
+            </View>
+          )}
 
           <AuthInput
             label="Correo electrónico"
@@ -303,6 +315,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: colors.danger,
+  },
+
+  successBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 18,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.appSurface,
+  },
+
+  successText: {
+    flex: 1,
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.success,
   },
 
   footer: {

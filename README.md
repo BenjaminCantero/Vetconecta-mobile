@@ -112,6 +112,23 @@ Todo pasa por `src/core/api`: los repositorios no manejan tokens ni códigos de 
 
 **Pendiente de acordar con el equipo Web:** el endpoint de renovación. La app asume `POST /v1/auth/refresh` con `{ refreshToken }`, que responde `{ accessToken, refreshToken? }` (ver `tokenRefresh.ts`). Mientras no exista, un 401 cierra la sesión, igual que antes.
 
+## Crear contraseña con el código del correo
+
+Cuando la clínica registra a un dueño, el backend le envía un correo con un **código de 6 dígitos** y un enlace que abre la app:
+
+```
+vetconecta://crear-contrasena?email=dueno%40correo.cl
+```
+
+El enlace abre la pantalla **Crea tu contraseña** (`CreatePasswordScreen`) con el correo ya escrito. El dueño escribe el código, elige su contraseña y vuelve al **login de siempre** con el correo precargado. La app no inicia sesión sola. La configuración del enlace está en `src/core/navigation/linking.ts`.
+
+- **Probar en el emulador Android:** `adb shell am start -a android.intent.action.VIEW -d "vetconecta://crear-contrasena?email=dueno%40correo.cl"`.
+- **Con datos mock** (`EXPO_PUBLIC_USE_MOCKS` distinto de `false`): `123456` es un código válido y `000000` uno vencido. Cualquier otro código es incorrecto.
+- **El esquema `vetconecta://` es nativo:** después de cambiarlo hay que recompilar la app (`npx expo prebuild` y `npm run android`). Con Expo Go el enlace es `exp://<ip>:8081/--/crear-contrasena?...`.
+- **Gmail y otros clientes de correo pueden no abrir enlaces `vetconecta://`.** Lo recomendado es que el correo apunte a una página `https://` que redirija a la app, o configurar App Links / Universal Links en ese dominio. La app ya acepta el prefijo `https://app.vetconecta.com`, pero falta publicar `assetlinks.json` y `apple-app-site-association`.
+
+**Pendiente de acordar con el equipo Web:** ningún microservicio implementa todavía este flujo. La app asume `POST /v1/auth/set-password` (ruta pública en el api-gateway) con `{ email, code, password }`, que responde `204`. Los errores que espera son: `400`/`422` para un código incorrecto, `410` para un código vencido y `409` si la cuenta ya tiene contraseña. El backend también tiene que generar el código, enviarlo por correo (notifications-service) y darle una fecha de vencimiento.
+
 ## Problemas comunes
 
 - **`Cannot find module 'babel-preset-expo'`** o módulos faltantes tras `npm install`: algunas versiones de npm no instalan todas las dependencias transitivas. Borrar `node_modules` y `package-lock.json` y volver a correr `npm install`, o instalar el paquete faltante con `npx expo install <paquete>`.

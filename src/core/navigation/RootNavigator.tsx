@@ -13,6 +13,7 @@ import {
   LoginScreen,
   RegisterScreen,
   ForgotPasswordScreen,
+  CreatePasswordScreen,
 } from '../../features/auth';
 
 import { PetDetailScreen, HealthCardScreen } from '../../features/pets';
@@ -24,9 +25,12 @@ import type { TabParamList } from './TabNavigator';
 
 export type RootStackParamList = {
   Welcome: undefined;
-  Login: undefined;
+  // email y passwordCreated llegan desde CreatePassword para reutilizar el login.
+  Login: { email?: string; passwordCreated?: boolean } | undefined;
   Register: undefined;
   ForgotPassword: undefined;
+  // Se abre desde el enlace del correo (ver linking.ts).
+  CreatePassword: { email?: string } | undefined;
 
   AppTabs: NavigatorScreenParams<TabParamList> | undefined;
 
@@ -105,6 +109,12 @@ export function RootNavigator() {
           <Stack.Screen
             name="ForgotPassword"
             component={ForgotPasswordScreen}
+            options={{ headerShown: false }}
+          />
+
+          <Stack.Screen
+            name="CreatePassword"
+            component={CreatePasswordScreen}
             options={{ headerShown: false }}
           />
         </>

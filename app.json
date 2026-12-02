@@ -2,6 +2,7 @@
   "expo": {
     "name": "Vetconecta",
     "slug": "vetconecta-mobile",
+    "scheme": "vetconecta",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -9,7 +10,6 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.anonymous.vetconectamobile"
-      
     },
     "android": {
       "adaptiveIcon": {
@@ -20,7 +20,9 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.vetconectamobile",
-      "permissions": ["android.permission.POST_NOTIFICATIONS"]
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -29,9 +31,9 @@
       "expo-font",
       "expo-secure-store",
       [
-        "expo-notifications", 
+        "expo-notifications",
         {
-          "color": "#7A22E0", 
+          "color": "#7A22E0",
           "defaultChannel": "recordatorios"
         }
       ]

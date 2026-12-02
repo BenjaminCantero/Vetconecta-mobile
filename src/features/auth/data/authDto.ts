@@ -71,3 +71,25 @@ export interface PasswordResetRequestDto {
 export interface PasswordResetResponseDto {
   message: string;
 }
+
+// -----------------------------------------------------------------------------
+// CREAR CONTRASEÑA CON CÓDIGO
+// -----------------------------------------------------------------------------
+//
+// Endpoint público (contrato pendiente de acordar con el equipo Web):
+//
+// POST /v1/auth/set-password
+//
+// La clínica registra al dueño y auth-service le envía un correo con un código
+// y un enlace que abre la app. El dueño ingresa el código y elige su contraseña.
+// Respuestas esperadas:
+// - 204: contraseña creada.
+// - 400 / 422: código incorrecto.
+// - 410: código vencido.
+// - 409: la cuenta ya tiene contraseña.
+
+export interface SetPasswordRequestDto {
+  email: string;
+  code: string;
+  password: string;
+}
