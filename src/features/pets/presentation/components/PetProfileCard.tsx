@@ -3,13 +3,14 @@
 // Foto, identidad y datos destacados.
 // Tocar la identidad abre el detalle.
 
-import { Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Chip } from '../../../../shared/components/Chip';
 import { PetAvatar } from '../../../../shared/components/PetAvatar';
+import { PetStatTiles, type PetStatTile } from '../../../../shared/components/PetStatTiles';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import {
   formatDecimalAge,
@@ -35,17 +36,20 @@ export function PetProfileCard({ pet, onPress }: PetProfileCardProps) {
 
   const useVerticalLayout = fontScale >= 1.3 || width < 340;
 
-  const stats = [
+  const stats: PetStatTile[] = [
     {
+      icon: 'cake-variant-outline',
       label: 'Edad',
       value: formatDecimalAge(pet.birthDate),
     },
     {
+      icon: 'scale-bathroom',
       label: 'Peso',
       value: formatWeight(pet.weightKg),
     },
     {
-      label: 'Próximo control',
+      icon: 'calendar-heart',
+      label: 'Próx. control',
       value: formatShortDate(pet.nextControlDate),
     },
   ];
@@ -113,32 +117,16 @@ export function PetProfileCard({ pet, onPress }: PetProfileCardProps) {
         <View style={[styles.header, useVerticalLayout && styles.headerVertical]}>{identity}</View>
       )}
 
-      <View style={[styles.stats, useVerticalLayout && styles.statsVertical]}>
-        {stats.map((stat, index) => (
-          <Fragment key={stat.label}>
-            {index > 0 && (
-              <View style={[styles.divider, useVerticalLayout && styles.dividerHorizontal]} />
-            )}
-
-            <View
-              accessible
-              accessibilityLabel={`${stat.label}: ${stat.value}`}
-              style={[styles.stat, useVerticalLayout && styles.statVertical]}
-            >
-              <Text style={styles.statLabel}>{stat.label}</Text>
-
-              <Text style={styles.statValue}>{stat.value}</Text>
-            </View>
-          </Fragment>
-        ))}
-      </View>
+      <PetStatTiles pet={pet} items={stats} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 20,
+    ...cardSurface,
+    padding: 18,
+    gap: 18,
   },
 
   header: {
@@ -199,57 +187,5 @@ const styles = StyleSheet.create({
 
   microchipText: {
     flexShrink: 1,
-  },
-
-  stats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: 20,
-    backgroundColor: colors.appSurface,
-  },
-
-  statsVertical: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 12,
-  },
-
-  divider: {
-    width: 1,
-    alignSelf: 'stretch',
-    backgroundColor: colors.appDivider,
-  },
-
-  dividerHorizontal: {
-    width: '100%',
-    height: 1,
-  },
-
-  stat: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 6,
-  },
-
-  statVertical: {
-    flex: 0,
-    paddingVertical: 8,
-  },
-
-  statLabel: {
-    fontFamily: fonts.medium,
-    fontSize: 12,
-    color: colors.appMuted,
-    textAlign: 'center',
-  },
-
-  statValue: {
-    fontFamily: fonts.bold,
-    fontSize: 17,
-    color: colors.appTitle,
-    textAlign: 'center',
   },
 });

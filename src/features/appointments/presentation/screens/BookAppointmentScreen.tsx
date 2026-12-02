@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import { ScreenSheet } from '../../../../shared/components/BrandHeader';
 import { PetAvatar } from '../../../../shared/components/PetAvatar';
@@ -676,10 +677,10 @@ const styles = StyleSheet.create({
     minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 17,
+    ...cardSurface,
+    borderRadius: 18,
     borderWidth: 2,
-    borderColor: colors.appDivider,
-    backgroundColor: colors.appSurface,
+    borderColor: colors.appSurface,
     paddingHorizontal: 16,
     paddingVertical: 12,
     gap: 12,
@@ -688,7 +689,7 @@ const styles = StyleSheet.create({
   optionText: { flex: 1, gap: 4 },
   optionTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.appTitle },
   optionSubtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.appMuted },
-  calendarCard: { padding: 14, borderRadius: 18, backgroundColor: colors.appSurface, gap: 12 },
+  calendarCard: { ...cardSurface, padding: 14, gap: 12 },
   calendarCompact: { paddingHorizontal: 4 },
   monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   monthButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
@@ -714,7 +715,7 @@ const styles = StyleSheet.create({
   selectedDayText: { color: colors.textLight, fontFamily: fonts.bold },
   sectionTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.appTitle, marginTop: 8 },
   feedbackRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  feedbackCard: { padding: 16, borderRadius: 16, backgroundColor: colors.appSurface, gap: 8 },
+  feedbackCard: { ...cardSurface, padding: 16, gap: 8 },
   retryButton: {
     minHeight: 48,
     justifyContent: 'center',

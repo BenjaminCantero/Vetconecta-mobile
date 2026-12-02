@@ -5,6 +5,7 @@ import { Fragment } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { colors } from '../../core/theme/colors';
+import { cardSurface } from '../../core/theme/surfaces';
 import { fonts } from '../../core/theme/typography';
 
 export interface StatItem {
@@ -48,9 +49,8 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    borderRadius: 18,
-    backgroundColor: colors.statSurface,
-    paddingVertical: 12,
+    ...cardSurface,
+    paddingVertical: 14,
   },
 
   rowVertical: {

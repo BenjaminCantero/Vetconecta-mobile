@@ -5,6 +5,7 @@
 // - soft: fondo teñido con el color e ícono en sólido.
 // - quiet: superficie blanca con el color en el ícono.
 //
+// Todas llevan la sombra común y el ícono grande y transparente de fondo.
 // La tarjeta completa funciona como botón.
 // El realce al tocar utiliza android_ripple.
 
@@ -13,6 +14,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from '../../core/theme/colors';
+import { cardShadow, radii } from '../../core/theme/surfaces';
 import { fonts } from '../../core/theme/typography';
 
 interface ActionCardProps {
@@ -52,19 +54,25 @@ export function ActionCard({
       android_ripple={{
         color: solid ? 'rgba(255,255,255,0.18)' : `${color}33`,
       }}
-      style={[
-        styles.card,
-        { backgroundColor: palette.background },
-        solid && styles.cardSolid,
-        style,
-      ]}
+      style={[styles.card, { backgroundColor: palette.background }, style]}
     >
+      {/* Ícono grande de fondo: decorativo. */}
+      <View
+        style={styles.watermark}
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Ionicons name={icon} size={92} color={palette.watermark} />
+      </View>
+
       <View style={styles.topRow}>
         <View style={[styles.iconCircle, { backgroundColor: palette.iconBackground }]}>
           <Ionicons name={icon} size={19} color={palette.icon} />
         </View>
 
-        <Ionicons name="chevron-forward" size={18} color={palette.secondary} />
+        <View style={[styles.chevron, { backgroundColor: palette.chevronBackground }]}>
+          <Ionicons name="chevron-forward" size={16} color={palette.chevron} />
+        </View>
       </View>
 
       <View>
@@ -80,12 +88,28 @@ export function ActionCard({
   );
 }
 
+// Mezcla un color #RRGGBB con blanco. Da el mismo tono que un color
+// semitransparente sobre blanco, pero opaco: en Android la sombra (elevation)
+// se ve a través de un fondo semitransparente.
+function tintOf(hex: string, amount: number): string {
+  const value = Number.parseInt(hex.slice(1, 7), 16);
+  const mix = (channel: number) => Math.round(channel * amount + 255 * (1 - amount));
+  const r = mix((value >> 16) & 255);
+  const g = mix((value >> 8) & 255);
+  const b = mix(value & 255);
+
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
+
 interface TonePalette {
   background: string;
   iconBackground: string;
   icon: string;
   primary: string;
   secondary: string;
+  watermark: string;
+  chevronBackground: string;
+  chevron: string;
 }
 
 const TONES: Record<NonNullable<ActionCardProps['tone']>, (color: string) => TonePalette> = {
@@ -95,14 +119,20 @@ const TONES: Record<NonNullable<ActionCardProps['tone']>, (color: string) => Ton
     icon: colors.textLight,
     primary: colors.textLight,
     secondary: colors.textLight,
+    watermark: 'rgba(255,255,255,0.16)',
+    chevronBackground: 'rgba(255,255,255,0.22)',
+    chevron: colors.textLight,
   }),
 
   soft: (color) => ({
-    background: `${color}24`,
+    background: tintOf(color, 0.14),
     iconBackground: color,
     icon: colors.textLight,
     primary: colors.appTitle,
     secondary: colors.appMuted,
+    watermark: `${color}1A`,
+    chevronBackground: colors.appSurface,
+    chevron: color,
   }),
 
   quiet: (color) => ({
@@ -111,6 +141,9 @@ const TONES: Record<NonNullable<ActionCardProps['tone']>, (color: string) => Ton
     icon: color,
     primary: colors.appTitle,
     secondary: colors.appMuted,
+    watermark: `${color}12`,
+    chevronBackground: `${color}1F`,
+    chevron: color,
   }),
 };
 
@@ -119,21 +152,27 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 48,
     minHeight: 128,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.appDivider,
+    borderRadius: radii.card,
     padding: 16,
     gap: 14,
     justifyContent: 'space-between',
     overflow: 'hidden',
+    ...cardShadow,
   },
 
-  cardSolid: {
-    shadowColor: '#3B1E57',
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
+  watermark: {
+    position: 'absolute',
+    right: -14,
+    bottom: -16,
+    transform: [{ rotate: '-12deg' }],
+  },
+
+  chevron: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   topRow: {

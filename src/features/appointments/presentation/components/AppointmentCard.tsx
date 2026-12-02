@@ -16,6 +16,7 @@ import { dateLeafParts } from '../../../../shared/utils/formatDate';
 import { useActivePet } from '../../../../shared/context/ActivePetContext';
 
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 
 import type { Appointment, AppointmentStatus } from '../../domain/Appointment';
@@ -114,6 +115,9 @@ export function AppointmentCard({
 
   return (
     <View style={[styles.card, highlighted && styles.cardHighlighted]}>
+      {/* Franja con el color del estado de la cita. */}
+      <View style={[styles.accent, { backgroundColor: color }]} />
+
       <View style={styles.body}>
         <DateLeaf isoDate={appointment.date} accent={color} surface={tint} />
 
@@ -258,9 +262,16 @@ export function AppointmentCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 22,
-    backgroundColor: colors.appSurface,
+    ...cardSurface,
     overflow: 'hidden',
+  },
+
+  accent: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 6,
   },
 
   cardHighlighted: {
@@ -273,6 +284,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 14,
     padding: 14,
+    paddingLeft: 20,
   },
 
   texts: {

@@ -8,6 +8,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TabParamList } from '../../../../core/navigation/TabNavigator';
 import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import { ENV } from '../../../../core/config/env';
 import { BrandHeader, ScreenSheet } from '../../../../shared/components/BrandHeader';
@@ -461,10 +462,9 @@ const styles = StyleSheet.create({
     height: 12,
   },
   card: {
-    backgroundColor: colors.appSurface,
+    ...cardSurface,
     borderWidth: 1,
-    borderColor: colors.appDivider,
-    borderRadius: 20,
+    borderColor: 'transparent',
     padding: 18,
     gap: 12,
     overflow: 'hidden',

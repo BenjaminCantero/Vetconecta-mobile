@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { DateLeaf } from '../../../../shared/components/DateLeaf';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import type { ClinicalEvent, ClinicalEventType } from '../../domain/ClinicalEvent';
 
@@ -53,6 +54,9 @@ export function ClinicalEventCard({ event, isUpcoming }: ClinicalEventCardProps)
 
   return (
     <View style={[styles.card, useVerticalLayout && styles.cardVertical]}>
+      {/* Franja con el color del tipo de registro. */}
+      <View style={[styles.accent, { backgroundColor: color }]} />
+
       <DateLeaf isoDate={event.date} accent={color} surface={`${color}1A`} />
 
       <View style={[styles.info, useVerticalLayout && styles.infoVertical]}>
@@ -90,8 +94,17 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 14,
     padding: 14,
-    borderRadius: 20,
-    backgroundColor: colors.appSurface,
+    paddingLeft: 20,
+    ...cardSurface,
+    overflow: 'hidden',
+  },
+
+  accent: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 6,
   },
 
   cardVertical: {

@@ -13,6 +13,7 @@ import { StackHeader } from '../../../../shared/components/StackHeader';
 import { QueryState } from '../../../../shared/components/QueryState';
 import { formatDate } from '../../../../shared/utils/formatDate';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import { petsRepository } from '../../data/petsRepository';
@@ -158,10 +159,9 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    borderRadius: 20,
+    ...cardSurface,
     padding: 18,
     gap: 4,
-    backgroundColor: colors.appSurface,
   },
 
   sectionLabel: {

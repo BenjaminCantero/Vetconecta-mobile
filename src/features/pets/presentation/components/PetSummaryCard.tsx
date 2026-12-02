@@ -5,8 +5,9 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Chip } from '../../../../shared/components/Chip';
 import { PetAvatar } from '../../../../shared/components/PetAvatar';
-import { StatRow } from '../../../../shared/components/StatRow';
+import { PetStatTiles } from '../../../../shared/components/PetStatTiles';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import {
   formatCompactAge,
@@ -59,18 +60,14 @@ export function PetSummaryCard({ pet }: PetSummaryCardProps) {
         </View>
       </View>
 
-      <StatRow
+      <PetStatTiles
+        pet={pet}
         items={[
+          { icon: 'cake-variant-outline', label: 'Edad', value: formatCompactAge(pet.birthDate) },
+          { icon: 'scale-bathroom', label: 'Último peso', value: formatWeight(pet.weightKg) },
           {
-            label: 'Edad',
-            value: formatCompactAge(pet.birthDate),
-          },
-          {
-            label: 'Último peso',
-            value: formatWeight(pet.weightKg),
-          },
-          {
-            label: 'Próximo control',
+            icon: 'calendar-heart',
+            label: 'Próx. control',
             value: formatShortDate(pet.nextControlDate),
           },
         ]}
@@ -81,15 +78,9 @@ export function PetSummaryCard({ pet }: PetSummaryCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 24,
+    ...cardSurface,
     padding: 18,
     gap: 18,
-    backgroundColor: colors.appSurface,
-    shadowColor: '#4B2A6B',
-    shadowOpacity: 0.1,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 2,
   },
 
   header: {

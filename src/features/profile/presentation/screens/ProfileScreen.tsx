@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FEATURES } from '../../../../core/config/features';
 import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import { Button } from '../../../../shared/components/Button';
 import { ScreenSheet } from '../../../../shared/components/BrandHeader';
@@ -349,7 +350,7 @@ const styles = StyleSheet.create({
   },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.appTitle },
   helper: { marginTop: 3, fontFamily: fonts.regular, fontSize: 13, color: colors.appMuted },
-  section: { gap: 12, padding: 18, borderRadius: 20, backgroundColor: colors.appSurface },
+  section: { ...cardSurface, gap: 12, padding: 18 },
   sectionTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.appTitle },
   fieldGroup: { gap: 6 },
   scroll: { flex: 1 },

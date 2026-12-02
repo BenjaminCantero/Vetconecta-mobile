@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import type { MedicationReminder } from '../../data/medicationRemindersMock';
 
@@ -22,6 +23,15 @@ export function MedicationReminderCard({ reminder }: MedicationReminderCardProps
 
   return (
     <View style={styles.card}>
+      <View style={styles.accent} />
+      <View
+        style={styles.watermark}
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Ionicons name="medical" size={84} color={`${colors.cardGreen}12`} />
+      </View>
+
       <View style={styles.topRow}>
         <View style={styles.icon}>
           <Ionicons name="medical" size={18} color={colors.cardGreen} />
@@ -64,9 +74,27 @@ export function MedicationReminderCard({ reminder }: MedicationReminderCardProps
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 22,
+    ...cardSurface,
     padding: 16,
-    backgroundColor: colors.appSurface,
+    paddingLeft: 22,
+    overflow: 'hidden',
+  },
+
+  // Franja del color de los tratamientos.
+  accent: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 6,
+    backgroundColor: colors.cardGreen,
+  },
+
+  watermark: {
+    position: 'absolute',
+    right: -10,
+    bottom: -18,
+    transform: [{ rotate: '-12deg' }],
   },
 
   topRow: {

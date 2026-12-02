@@ -1,5 +1,5 @@
 // Responsabilidad: tarjeta destacada de la próxima cita (feature home).
-// Es el elemento principal del inicio: la fecha se dibuja como hoja de
+// Es el elemento principal del inicio y lleva el degradé de marca: la fecha se dibuja como hoja de
 // calendario para que se lea de un vistazo cuándo es la cita.
 
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { DateLeaf } from '../../../../shared/components/DateLeaf';
 import { dateLeafParts, formatDaysUntil } from '../../../../shared/utils/formatDate';
 import { colors } from '../../../../core/theme/colors';
+import { cardShadow, radii } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 
 interface HeroAppointmentCardProps {
@@ -33,7 +34,7 @@ export function HeroAppointmentCard({
 
   return (
     <LinearGradient
-      colors={[colors.cardPinkStart, colors.cardPinkEnd]}
+      colors={[colors.gradientStart, colors.gradientEnd]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.card}
@@ -48,7 +49,7 @@ export function HeroAppointmentCard({
       />
 
       <View style={[styles.body, useVerticalLayout && styles.bodyVertical]}>
-        <DateLeaf isoDate={date} accent={colors.cardPinkEnd} size="large" />
+        <DateLeaf isoDate={date} accent={colors.gradientEnd} size="large" />
 
         <View style={[styles.texts, useVerticalLayout && styles.textsVertical]}>
           <Text style={styles.reason}>{reason}</Text>
@@ -71,7 +72,7 @@ export function HeroAppointmentCard({
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`Ver cita de ${petName}`}
-        android_ripple={{ color: 'rgba(238,135,174,0.2)' }}
+        android_ripple={{ color: colors.tintPurple }}
         style={styles.button}
       >
         <Text style={styles.buttonLabel}>Ver cita</Text>
@@ -82,14 +83,10 @@ export function HeroAppointmentCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 28,
+    borderRadius: radii.card,
     padding: 20,
     overflow: 'hidden',
-    shadowColor: '#B04A76',
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
+    ...cardShadow,
   },
 
   watermark: {
@@ -168,6 +165,6 @@ const styles = StyleSheet.create({
   buttonLabel: {
     fontFamily: fonts.bold,
     fontSize: 14,
-    color: colors.cardPinkEnd,
+    color: colors.appHeading,
   },
 });

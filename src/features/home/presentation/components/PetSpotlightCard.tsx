@@ -1,19 +1,18 @@
 // Responsabilidad: ficha de la mascota activa en el inicio (capa PRESENTATION
 // de home). Usa los datos que ya trae usePets: edad, peso y próximo control.
 
-import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import { formatCompactAge, formatShortDate, formatWeight } from '../../../pets';
 import type { Pet } from '../../../pets';
 
 import { PetAvatar } from '../../../../shared/components/PetAvatar';
+import { PetStatTiles, type PetStatTile } from '../../../../shared/components/PetStatTiles';
 import { usePetColor } from '../../../../shared/hooks/usePetColor';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
-
-type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 interface PetSpotlightCardProps {
   pet: Pet;
@@ -21,11 +20,9 @@ interface PetSpotlightCardProps {
 }
 
 export function PetSpotlightCard({ pet, onPress }: PetSpotlightCardProps) {
-  const { fontScale } = useWindowDimensions();
   const palette = usePetColor(pet);
-  const stacked = fontScale >= 1.3;
 
-  const stats: { icon: IconName; label: string; value: string }[] = [
+  const stats: PetStatTile[] = [
     { icon: 'cake-variant-outline', label: 'Edad', value: formatCompactAge(pet.birthDate) },
     { icon: 'scale-bathroom', label: 'Peso', value: formatWeight(pet.weightKg) },
     {
@@ -70,22 +67,7 @@ export function PetSpotlightCard({ pet, onPress }: PetSpotlightCardProps) {
         </View>
       </View>
 
-      <View style={[styles.stats, stacked && styles.statsStacked]}>
-        {stats.map((stat) => (
-          <View
-            key={stat.label}
-            accessible
-            accessibilityLabel={`${stat.label}: ${stat.value}`}
-            style={[styles.stat, { backgroundColor: palette.tint }]}
-          >
-            <MaterialCommunityIcons name={stat.icon} size={20} color={palette.main} />
-            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
-              {stat.value}
-            </Text>
-            <Text style={styles.statLabel}>{stat.label}</Text>
-          </View>
-        ))}
-      </View>
+      <PetStatTiles pet={pet} items={stats} />
     </Pressable>
   );
 }
@@ -95,13 +77,8 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     padding: 16,
     gap: 16,
-    backgroundColor: colors.appSurface,
     overflow: 'hidden',
-    shadowColor: colors.gradientEnd,
-    shadowOpacity: 0.1,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
+    ...cardSurface,
   },
 
   // Franja de color de la mascota detrás del avatar.
@@ -149,36 +126,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 18,
-  },
-
-  stats: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-
-  statsStacked: {
-    flexDirection: 'column',
-  },
-
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    borderRadius: 16,
-  },
-
-  statValue: {
-    marginTop: 2,
-    fontFamily: fonts.extrabold,
-    fontSize: 15,
-    color: colors.appTitle,
-  },
-
-  statLabel: {
-    fontFamily: fonts.medium,
-    fontSize: 12,
-    color: colors.appMuted,
   },
 });

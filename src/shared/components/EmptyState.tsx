@@ -5,6 +5,7 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors } from '../../core/theme/colors';
+import { cardSurface } from '../../core/theme/surfaces';
 import { fonts } from '../../core/theme/typography';
 import { Button } from './Button';
 import { Illustration, type IllustrationKind } from './Illustration';
@@ -64,10 +65,7 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    borderRadius: 24,
-    backgroundColor: colors.appSurface,
-    borderWidth: 1,
-    borderColor: colors.appDivider,
+    ...cardSurface,
   },
 
   texts: {
