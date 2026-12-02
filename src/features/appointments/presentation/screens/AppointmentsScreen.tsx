@@ -26,12 +26,15 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActivePetSwitcher } from '../../../../shared/components/ActivePetSwitcher';
+import { BrandHeader, ScreenSheet } from '../../../../shared/components/BrandHeader';
+import { EmptyState } from '../../../../shared/components/EmptyState';
 import { EmergencyCard } from '../../../../shared/components/EmergencyCard';
 import { OfflineBanner } from '../../../../shared/components/OfflineBanner';
 import { QueryState } from '../../../../shared/components/QueryState';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 
+import { callClinic } from '../../../../shared/utils/callClinic';
 import { formatMonthYear } from '../../../../shared/utils/formatDate';
 import { useActivePet } from '../../../../shared/context/ActivePetContext';
 
@@ -272,7 +275,7 @@ export default function AppointmentsScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.headerArea, { paddingTop: insets.top + 12 }]}>
+      <BrandHeader>
         <ScreenHeader
           title="Mis Citas"
           hasUnread
@@ -280,7 +283,9 @@ export default function AppointmentsScreen({ navigation, route }: Props) {
         />
 
         <ActivePetSwitcher />
+      </BrandHeader>
 
+      <ScreenSheet>
         <SegmentedTabs
           options={[
             { value: 'upcoming', label: 'Próximas' },
@@ -288,114 +293,95 @@ export default function AppointmentsScreen({ navigation, route }: Props) {
           ]}
           value={section}
           onChange={handleSectionChange}
+          style={styles.tabs}
         />
-      </View>
 
-      <QueryState isLoading={isLoading} error={error} isEmpty={false} onRetry={refetch}>
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-          showsVerticalScrollIndicator
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={refetch}
-              tintColor={colors.appHeading}
-            />
-          }
-        >
-          {isOffline && <OfflineBanner updatedAt={updatedAt} />}
+        <QueryState isLoading={isLoading} error={error} isEmpty={false} onRetry={refetch}>
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+            showsVerticalScrollIndicator
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={refetch}
+                tintColor={colors.appHeading}
+              />
+            }
+          >
+            {isOffline && <OfflineBanner updatedAt={updatedAt} />}
 
-          {notice ? (
-            <View style={styles.emptyCard} accessibilityLiveRegion="polite">
-              <View style={styles.emptyIcon}>
-                <Ionicons name="time-outline" size={28} color={colors.appHeading} />
-              </View>
+            {notice ? (
+              <EmptyState
+                variant="card"
+                illustration="noAppointments"
+                title="Mis citas no está disponible"
+                message={notice}
+                actionLabel="Llamar a la clínica"
+                onAction={callClinic}
+              />
+            ) : visible.length === 0 ? (
+              <EmptyState
+                variant="card"
+                illustration={section === 'upcoming' ? 'noAppointments' : 'noRecords'}
+                title={
+                  section === 'upcoming' ? 'No tienes citas próximas' : 'No tienes citas pasadas'
+                }
+                message={
+                  section === 'upcoming'
+                    ? activePet
+                      ? `${activePet.name} no tiene reservas próximas. ¿Agendamos su próximo control?`
+                      : 'Todavía no tienes reservas próximas.'
+                    : activePet
+                      ? `${activePet.name} no tiene citas anteriores. Desliza hacia abajo para actualizar.`
+                      : 'Aquí aparecerá el historial de tus citas.'
+                }
+                actionLabel={section === 'upcoming' && !isOffline ? 'Agendar hora' : undefined}
+                onAction={handleSchedule}
+              />
+            ) : (
+              groups.map(([month, items]) => (
+                <View key={month} style={styles.group}>
+                  <Text style={styles.groupTitle}>{month}</Text>
 
-              <Text style={styles.emptyTitle}>Mis citas no está disponible</Text>
+                  {items.map((appointment) => (
+                    <AppointmentCard
+                      key={appointment.id}
+                      appointment={appointment}
+                      highlighted={appointment.id === focusedAppointment?.id}
+                      onRate={
+                        section === 'past' && !isOffline && canRateAppointment(appointment)
+                          ? () => setRatingAppointment(appointment)
+                          : undefined
+                      }
+                      onCancel={
+                        canCancelAppointment(appointment)
+                          ? () => handleCancel(appointment.id)
+                          : undefined
+                      }
+                    />
+                  ))}
+                </View>
+              ))
+            )}
 
-              <Text style={styles.emptyText}>{notice}</Text>
-            </View>
-          ) : visible.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <View style={styles.emptyIcon}>
-                <Ionicons name="calendar-outline" size={28} color={colors.appHeading} />
-              </View>
+            {/* D3: permite agendar aunque ya existan citas. */}
+            {visible.length > 0 && section === 'upcoming' && !isOffline && (
+              <Pressable
+                style={styles.scheduleButton}
+                onPress={handleSchedule}
+                accessibilityRole="button"
+              >
+                <Ionicons name="add-circle-outline" size={20} color={colors.textLight} />
 
-              <Text style={styles.emptyTitle}>
-                {section === 'upcoming' ? 'No tienes citas próximas' : 'No tienes citas pasadas'}
-              </Text>
+                <Text style={styles.scheduleButtonText}>Agendar nueva hora</Text>
+              </Pressable>
+            )}
 
-              <Text style={styles.emptyText}>
-                {section === 'upcoming'
-                  ? activePet
-                    ? `${activePet.name} no tiene reservas próximas.`
-                    : 'Todavía no tienes reservas próximas.'
-                  : activePet
-                    ? `${activePet.name} no tiene citas anteriores.`
-                    : 'Aquí aparecerá el historial de tus citas.'}
-              </Text>
-
-              {section === 'past' && (
-                <Text style={styles.emptyText}>
-                  Desliza hacia abajo para actualizar tu historial.
-                </Text>
-              )}
-
-              {section === 'upcoming' && !isOffline && (
-                <Pressable
-                  style={styles.scheduleButton}
-                  onPress={handleSchedule}
-                  accessibilityRole="button"
-                >
-                  <Ionicons name="add-circle-outline" size={20} color={colors.textLight} />
-
-                  <Text style={styles.scheduleButtonText}>Agendar hora</Text>
-                </Pressable>
-              )}
-            </View>
-          ) : (
-            groups.map(([month, items]) => (
-              <View key={month} style={styles.group}>
-                <Text style={styles.groupTitle}>{month}</Text>
-
-                {items.map((appointment) => (
-                  <AppointmentCard
-                    key={appointment.id}
-                    appointment={appointment}
-                    highlighted={appointment.id === focusedAppointment?.id}
-                    onRate={
-                      section === 'past' && !isOffline && canRateAppointment(appointment)
-                        ? () => setRatingAppointment(appointment)
-                        : undefined
-                    }
-                    onCancel={
-                      canCancelAppointment(appointment)
-                        ? () => handleCancel(appointment.id)
-                        : undefined
-                    }
-                  />
-                ))}
-              </View>
-            ))
-          )}
-
-          {/* D3: permite agendar aunque ya existan citas. */}
-          {visible.length > 0 && section === 'upcoming' && !isOffline && (
-            <Pressable
-              style={styles.scheduleButton}
-              onPress={handleSchedule}
-              accessibilityRole="button"
-            >
-              <Ionicons name="add-circle-outline" size={20} color={colors.textLight} />
-
-              <Text style={styles.scheduleButtonText}>Agendar nueva hora</Text>
-            </Pressable>
-          )}
-
-          <EmergencyCard />
-        </ScrollView>
-      </QueryState>
+            <EmergencyCard />
+          </ScrollView>
+        </QueryState>
+      </ScreenSheet>
 
       {ratingAppointment && (
         <AppointmentRatingModal
@@ -416,10 +402,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.appBackground,
   },
 
-  headerArea: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    gap: 16,
+  tabs: {
+    marginHorizontal: 20,
+    marginBottom: 16,
   },
 
   container: {
@@ -439,39 +424,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 15,
     color: colors.appTitle,
-  },
-
-  emptyCard: {
-    borderRadius: 22,
-    padding: 22,
-    alignItems: 'center',
-    backgroundColor: colors.appSurface,
-  },
-
-  emptyIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-    backgroundColor: colors.tintPurple,
-  },
-
-  emptyTitle: {
-    fontFamily: fonts.bold,
-    fontSize: 17,
-    color: colors.appTitle,
-    textAlign: 'center',
-  },
-
-  emptyText: {
-    marginTop: 8,
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.appMuted,
-    textAlign: 'center',
   },
 
   scheduleButton: {

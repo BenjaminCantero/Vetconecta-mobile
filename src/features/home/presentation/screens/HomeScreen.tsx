@@ -5,16 +5,7 @@
 // H3: permite calificar consultas veterinarias realizadas.
 
 import { useCallback, useMemo, useState } from 'react';
-import {
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  ToastAndroid,
-  View,
-} from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -40,6 +31,8 @@ import { useNotificationsSession } from '../../../notifications';
 
 import { ActionCard } from '../../../../shared/components/ActionCard';
 import { ActivePetSwitcher } from '../../../../shared/components/ActivePetSwitcher';
+import { BrandHeader, ScreenSheet } from '../../../../shared/components/BrandHeader';
+import { EmptyState } from '../../../../shared/components/EmptyState';
 import { EmergencyCard } from '../../../../shared/components/EmergencyCard';
 import { QueryState } from '../../../../shared/components/QueryState';
 import { OfflineBanner } from '../../../../shared/components/OfflineBanner';
@@ -51,7 +44,7 @@ import type { RootStackParamList } from '../../../../core/navigation/RootNavigat
 import type { TabParamList } from '../../../../core/navigation/TabNavigator';
 import { FEATURES } from '../../../../core/config/features';
 import { medicationRemindersMock } from '../../data/medicationRemindersMock';
-import { HeroAppointmentCard, MedicationReminderCard } from '../components';
+import { HeroAppointmentCard, MedicationReminderCard, PetSpotlightCard } from '../components';
 
 type Props = CompositeScreenProps<
   BottomTabScreenProps<TabParamList, 'Inicio'>,
@@ -231,6 +224,8 @@ export default function HomeScreen({ navigation }: Props) {
 
   const featuredPetId = activePetId ?? pets[0]?.id;
 
+  const featuredPet = pets.find((pet) => pet.id === featuredPetId);
+
   // Estado combinado de las dos lecturas: carga si cualquiera carga, error el
   // primero que falle, y reintentar recarga ambas.
   const retry = () => {
@@ -249,7 +244,7 @@ export default function HomeScreen({ navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.headerArea, { paddingTop: insets.top + 12 }]}>
+      <BrandHeader>
         <ScreenHeader
           eyebrow="Hola,"
           title={displayName(user?.email)}
@@ -263,117 +258,113 @@ export default function HomeScreen({ navigation }: Props) {
         />
 
         <ActivePetSwitcher />
-      </View>
+      </BrandHeader>
 
-      <QueryState
-        isLoading={petsLoading || appointmentsLoading}
-        error={petsError ?? appointmentsError}
-        onRetry={retry}
-      >
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-          showsVerticalScrollIndicator
+      <ScreenSheet>
+        <QueryState
+          isLoading={petsLoading || appointmentsLoading}
+          error={petsError ?? appointmentsError}
+          onRetry={retry}
         >
-          {(petsFromCache || appointmentsOffline) && (
-            <OfflineBanner
-              updatedAt={appointmentsOffline ? appointmentsUpdatedAt : petsUpdatedAt}
-            />
-          )}
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+            showsVerticalScrollIndicator
+          >
+            {(petsFromCache || appointmentsOffline) && (
+              <OfflineBanner
+                updatedAt={appointmentsOffline ? appointmentsUpdatedAt : petsUpdatedAt}
+              />
+            )}
 
-          {nextAppointment ? (
-            <HeroAppointmentCard
-              date={nextAppointment.date}
-              petName={nextAppointmentPet?.name ?? 'tu mascota'}
-              reason={nextAppointment.reason}
-              veterinarian={nextAppointment.veterinarian}
-              onPress={() => navigation.navigate('Citas')}
-            />
-          ) : (
-            <View style={styles.emptyHero}>
-              <Text accessibilityRole="header" style={styles.emptyTitle}>
-                {activePet
-                  ? `${activePet.name} no tiene horas agendadas`
-                  : 'No tienes horas agendadas'}
-              </Text>
+            {featuredPet && <PetSpotlightCard pet={featuredPet} onPress={openHealthCard} />}
 
-              <Text style={styles.emptyText}>
-                Reserva una hora para su próximo control o vacuna.
-              </Text>
-
-              <Pressable
+            {nextAppointment ? (
+              <HeroAppointmentCard
+                date={nextAppointment.date}
+                petName={nextAppointmentPet?.name ?? 'tu mascota'}
+                reason={nextAppointment.reason}
+                veterinarian={nextAppointment.veterinarian}
                 onPress={() => navigation.navigate('Citas')}
-                accessibilityRole="button"
-                android_ripple={{ color: colors.tintPurple }}
-                style={styles.emptyButton}
-              >
-                <Text style={styles.emptyButtonLabel}>Agendar hora</Text>
-              </Pressable>
+              />
+            ) : (
+              <EmptyState
+                variant="card"
+                illustration="noAppointments"
+                title={
+                  activePet
+                    ? `${activePet.name} no tiene horas agendadas`
+                    : 'No tienes horas agendadas'
+                }
+                message="Reserva una hora para su próximo control o vacuna."
+                actionLabel="Agendar hora"
+                onAction={() => navigation.navigate('Citas')}
+              />
+            )}
+
+            {/* H3: invitaciones pendientes de calificación. */}
+            {!appointmentsOffline && pendingRatings.length > 0 && (
+              <View style={styles.section}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Califica tu atención
+                </Text>
+
+                {pendingRatings.map((appointment) => (
+                  <AppointmentCard
+                    key={appointment.id}
+                    appointment={appointment}
+                    onRate={() => openRating(appointment)}
+                  />
+                ))}
+              </View>
+            )}
+
+            {/* H3: última calificación registrada, en modo solo lectura. */}
+            {latestRatedAppointment && (
+              <View style={styles.section}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Última atención calificada
+                </Text>
+
+                <AppointmentCard appointment={latestRatedAppointment} />
+              </View>
+            )}
+
+            {reminder && (
+              <View style={styles.section}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Para hoy
+                </Text>
+                <MedicationReminderCard reminder={reminder} />
+              </View>
+            )}
+
+            <View style={styles.row}>
+              <ActionCard
+                title="Agendar hora"
+                subtitle="Consultas y controles"
+                actionLabel="Abre tus citas para reservar una hora"
+                color={colors.cardOrange}
+                icon="calendar-outline"
+                tone="quiet"
+                onPress={() => navigation.navigate('Citas')}
+              />
+
+              <ActionCard
+                title="Carnet digital"
+                subtitle="Vacunas y controles"
+                actionLabel="Abre el carnet de la mascota activa"
+                color={colors.cardPurple}
+                icon="document-text-outline"
+                tone="quiet"
+                onPress={openHealthCard}
+              />
             </View>
-          )}
 
-          {/* H3: invitaciones pendientes de calificación. */}
-          {!appointmentsOffline && pendingRatings.length > 0 && (
-            <View style={styles.section}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>
-                Califica tu atención
-              </Text>
-
-              {pendingRatings.map((appointment) => (
-                <AppointmentCard
-                  key={appointment.id}
-                  appointment={appointment}
-                  onRate={() => openRating(appointment)}
-                />
-              ))}
-            </View>
-          )}
-
-          {/* H3: última calificación registrada, en modo solo lectura. */}
-          {latestRatedAppointment && (
-            <View style={styles.section}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>
-                Última atención calificada
-              </Text>
-
-              <AppointmentCard appointment={latestRatedAppointment} />
-            </View>
-          )}
-
-          {reminder && (
-            <View style={styles.section}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>
-                Para hoy
-              </Text>
-              <MedicationReminderCard reminder={reminder} />
-            </View>
-          )}
-
-          <View style={styles.row}>
-            <ActionCard
-              title="Agendar hora"
-              subtitle="Consultas y controles"
-              actionLabel="Abre tus citas para reservar una hora"
-              color={colors.cardOrange}
-              icon="calendar-outline"
-              tone="quiet"
-              onPress={() => navigation.navigate('Citas')}
-            />
-
-            <ActionCard
-              title="Carnet digital"
-              subtitle="Vacunas y controles"
-              actionLabel="Abre el carnet de la mascota activa"
-              color={colors.cardPurple}
-              icon="document-text-outline"
-              tone="quiet"
-              onPress={openHealthCard}
-            />
-          </View>
-
-          <EmergencyCard />
-        </ScrollView>
-      </QueryState>
+            <EmergencyCard />
+          </ScrollView>
+        </QueryState>
+      </ScreenSheet>
 
       {/* H3: formulario reutilizable de calificación. */}
       {ratingAppointment && (
@@ -393,12 +384,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.appBackground,
-  },
-
-  headerArea: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    gap: 14,
   },
 
   container: {
@@ -423,44 +408,5 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: 14,
-  },
-
-  emptyHero: {
-    borderRadius: 28,
-    padding: 20,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.cardPinkEnd,
-    backgroundColor: colors.appSurface,
-  },
-
-  emptyButton: {
-    alignSelf: 'flex-start',
-    minHeight: 48,
-    justifyContent: 'center',
-    marginTop: 16,
-    paddingHorizontal: 22,
-    borderRadius: 999,
-    backgroundColor: colors.appHeading,
-  },
-
-  emptyButtonLabel: {
-    fontFamily: fonts.bold,
-    fontSize: 14,
-    color: colors.textLight,
-  },
-
-  emptyTitle: {
-    fontFamily: fonts.extrabold,
-    fontSize: 19,
-    color: colors.appTitle,
-  },
-
-  emptyText: {
-    marginTop: 6,
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.appMuted,
   },
 });

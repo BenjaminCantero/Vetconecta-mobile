@@ -13,6 +13,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionCard } from '../../../../shared/components/ActionCard';
+import { BrandHeader, ScreenSheet } from '../../../../shared/components/BrandHeader';
 import { OfflineBanner } from '../../../../shared/components/OfflineBanner';
 import { QueryState } from '../../../../shared/components/QueryState';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
@@ -84,114 +85,122 @@ export default function MyPetsScreen({ navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.headerArea, { paddingTop: insets.top + 12 }]}>
+      <BrandHeader>
         <ScreenHeader
           title="Mis mascotas"
+          subtitle={
+            pets.length > 0
+              ? `${pets.length} ${pets.length === 1 ? 'mascota' : 'mascotas'} en tu familia`
+              : undefined
+          }
           hasUnread
           onBellPress={() => navigation.navigate('Notificaciones')}
         />
-      </View>
 
-      <QueryState
-        isLoading={isLoading}
-        error={error}
-        isEmpty={pets.length === 0}
-        emptyMessage="Todavía no tienes mascotas registradas."
-        emptySuggestion="Contacta a tu clínica veterinaria para consultar el registro de tus mascotas."
-        emptyActionLabel="Actualizar mascotas"
-        onEmptyAction={refetch}
-        onRetry={refetch}
-      >
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator
+        {pets.length > 0 && (
+          <PetSelector
+            pets={pets}
+            selectedPetId={selectedPet?.id ?? null}
+            onSelect={setActivePetId}
+            onAdd={handleAddPet}
+          />
+        )}
+      </BrandHeader>
+
+      <ScreenSheet>
+        <QueryState
+          isLoading={isLoading}
+          error={error}
+          isEmpty={pets.length === 0}
+          emptyIllustration="noPets"
+          emptyMessage="Todavía no tienes mascotas registradas."
+          emptySuggestion="Contacta a tu clínica veterinaria para consultar el registro de tus mascotas."
+          emptyActionLabel="Actualizar mascotas"
+          onEmptyAction={refetch}
+          onRetry={refetch}
         >
-          {fromCache && <OfflineBanner updatedAt={updatedAt} />}
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator
+          >
+            <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
+              {fromCache && <OfflineBanner updatedAt={updatedAt} />}
 
-          <View style={styles.selector}>
-            <PetSelector
-              pets={pets}
-              selectedPetId={selectedPet?.id ?? null}
-              onSelect={setActivePetId}
-              onAdd={handleAddPet}
-            />
-          </View>
+              {selectedPet && (
+                <>
+                  <PetProfileCard
+                    pet={selectedPet}
+                    onPress={() =>
+                      navigation.navigate('PetDetail', {
+                        petId: selectedPet.id,
+                      })
+                    }
+                  />
 
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
-            <View style={styles.handle} />
+                  <View style={styles.grid}>
+                    <View style={styles.eventsState}>
+                      <QueryState
+                        isLoading={eventsLoading}
+                        error={eventsError}
+                        onRetry={refetchEvents}
+                      >
+                        <View style={[styles.row, useSingleColumn && styles.column]}>
+                          <ActionCard
+                            title="Consultas"
+                            value={String(summary.visits)}
+                            subtitle={
+                              summary.visits === 1 ? 'atención previa' : 'atenciones previas'
+                            }
+                            actionLabel="Abre el historial clínico"
+                            color={colors.cardSky}
+                            icon="medkit-outline"
+                            onPress={openHealthCard}
+                            tone="soft"
+                          />
 
-            {selectedPet && (
-              <>
-                <PetProfileCard
-                  pet={selectedPet}
-                  onPress={() =>
-                    navigation.navigate('PetDetail', {
-                      petId: selectedPet.id,
-                    })
-                  }
-                />
+                          <ActionCard
+                            title="Vacunas"
+                            value={String(summary.vaccines)}
+                            subtitle={summary.vaccines === 1 ? 'registrada' : 'registradas'}
+                            actionLabel="Abre el carnet de vacunas"
+                            color={colors.cardViolet}
+                            icon="shield-checkmark-outline"
+                            onPress={openHealthCard}
+                            tone="soft"
+                          />
+                        </View>
+                      </QueryState>
+                    </View>
 
-                <View style={styles.grid}>
-                  <View style={styles.eventsState}>
-                    <QueryState
-                      isLoading={eventsLoading}
-                      error={eventsError}
-                      onRetry={refetchEvents}
-                    >
-                      <View style={[styles.row, useSingleColumn && styles.column]}>
-                        <ActionCard
-                          title="Consultas"
-                          value={String(summary.visits)}
-                          subtitle={summary.visits === 1 ? 'atención previa' : 'atenciones previas'}
-                          actionLabel="Abre el historial clínico"
-                          color={colors.cardSky}
-                          icon="medkit-outline"
-                          onPress={openHealthCard}
-                          tone="soft"
-                        />
+                    <View style={[styles.row, useSingleColumn && styles.column]}>
+                      <ActionCard
+                        title="Medicamentos"
+                        subtitle="Pauta y dosis del día"
+                        actionLabel="Abre la pauta en el inicio"
+                        color={colors.cardLeaf}
+                        icon="medical-outline"
+                        onPress={() => navigation.navigate('Inicio')}
+                        tone="soft"
+                      />
 
-                        <ActionCard
-                          title="Vacunas"
-                          value={String(summary.vaccines)}
-                          subtitle={summary.vaccines === 1 ? 'registrada' : 'registradas'}
-                          actionLabel="Abre el carnet de vacunas"
-                          color={colors.cardViolet}
-                          icon="shield-checkmark-outline"
-                          onPress={openHealthCard}
-                          tone="soft"
-                        />
-                      </View>
-                    </QueryState>
+                      <ActionCard
+                        title="Citas"
+                        subtitle="Horas agendadas"
+                        actionLabel="Abre tus citas"
+                        color={colors.cardCoral}
+                        icon="calendar-outline"
+                        onPress={() => navigation.navigate('Citas')}
+                        tone="soft"
+                      />
+                    </View>
                   </View>
-
-                  <View style={[styles.row, useSingleColumn && styles.column]}>
-                    <ActionCard
-                      title="Medicamentos"
-                      subtitle="Pauta y dosis del día"
-                      actionLabel="Abre la pauta en el inicio"
-                      color={colors.cardLeaf}
-                      icon="medical-outline"
-                      onPress={() => navigation.navigate('Inicio')}
-                      tone="soft"
-                    />
-
-                    <ActionCard
-                      title="Citas"
-                      subtitle="Horas agendadas"
-                      actionLabel="Abre tus citas"
-                      color={colors.cardCoral}
-                      icon="calendar-outline"
-                      onPress={() => navigation.navigate('Citas')}
-                      tone="soft"
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-          </View>
-        </ScrollView>
-      </QueryState>
+                </>
+              )}
+            </View>
+          </ScrollView>
+        </QueryState>
+      </ScreenSheet>
     </View>
   );
 }
@@ -202,11 +211,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.appBackground,
   },
 
-  headerArea: {
-    paddingHorizontal: 20,
-    paddingBottom: 18,
-  },
-
   container: {
     flex: 1,
   },
@@ -215,33 +219,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
-  selector: {
-    paddingHorizontal: 20,
-    paddingBottom: 28,
-  },
-
   sheet: {
     flexGrow: 1,
     gap: 20,
-    paddingTop: 24,
     paddingHorizontal: 20,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: colors.sheetSurface,
-    shadowColor: '#4B2A6B',
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 6,
-  },
-
-  handle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: 4,
-    marginBottom: 20,
-    backgroundColor: colors.sheetHandle,
   },
 
   grid: {

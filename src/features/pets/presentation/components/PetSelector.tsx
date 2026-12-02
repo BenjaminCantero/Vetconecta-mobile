@@ -2,7 +2,7 @@
 //
 // Permite cambiar la mascota activa: la seleccionada se agranda y lleva un aro.
 // La opción "Agregar" solo se muestra cuando la pantalla proporciona una
-// acción onAdd.
+// acción onAdd. Va sobre el degradé de BrandHeader: textos y aro en blanco.
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -35,14 +35,16 @@ export function PetSelector({ pets, selectedPetId, onSelect, onAdd }: PetSelecto
             accessibilityHint="Cambia la mascota activa"
             accessibilityState={{ selected }}
             android_ripple={{
-              color: colors.appDivider,
+              color: 'rgba(255,255,255,0.3)',
               borderless: true,
             }}
             style={styles.item}
           >
             <PetAvatar
+              id={pet.id}
               name={pet.name}
               photoUrl={pet.photoUrl}
+              species={pet.species}
               size={selected ? SELECTED_SIZE : AVATAR_SIZE}
               style={selected ? styles.ring : undefined}
             />
@@ -60,13 +62,13 @@ export function PetSelector({ pets, selectedPetId, onSelect, onAdd }: PetSelecto
           accessibilityRole="button"
           accessibilityLabel="Agregar mascota"
           android_ripple={{
-            color: colors.appDivider,
+            color: 'rgba(255,255,255,0.3)',
             borderless: true,
           }}
           style={styles.item}
         >
           <View style={styles.addCircle}>
-            <Ionicons name="add" size={30} color={colors.appTitle} />
+            <Ionicons name="add" size={30} color={colors.textLight} />
           </View>
 
           <Text allowFontScaling style={styles.name}>
@@ -101,7 +103,7 @@ const styles = StyleSheet.create({
 
   ring: {
     borderWidth: 4,
-    borderColor: colors.petSelectedRing,
+    borderColor: colors.appSurface,
   },
 
   addCircle: {
@@ -110,8 +112,8 @@ const styles = StyleSheet.create({
     borderRadius: AVATAR_SIZE / 2,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: colors.appMuted,
-    backgroundColor: colors.addPetSurface,
+    borderColor: 'rgba(255,255,255,0.6)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -119,12 +121,12 @@ const styles = StyleSheet.create({
   name: {
     fontFamily: fonts.medium,
     fontSize: 14,
-    color: colors.appMuted,
+    color: 'rgba(255,255,255,0.85)',
     textAlign: 'center',
   },
 
   nameSelected: {
-    fontFamily: fonts.semibold,
-    color: colors.appTitle,
+    fontFamily: fonts.bold,
+    color: colors.textLight,
   },
 });
