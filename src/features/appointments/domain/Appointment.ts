@@ -2,7 +2,13 @@
 // Capa DOMAIN de appointments.
 
 export type AppointmentStatus =
-  'reservada' | 'pendiente' | 'confirmada' | 'cancelada' | 'completada' | 'realizada';
+  | 'reservada'
+  | 'pendiente'
+  | 'confirmada'
+  | 'cancelada'
+  | 'completada'
+  | 'realizada'
+  | 'no_asistio';
 
 // Calificación de una consulta veterinaria.
 export interface AppointmentRating {

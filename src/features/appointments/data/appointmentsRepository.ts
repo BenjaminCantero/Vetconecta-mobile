@@ -1,14 +1,24 @@
 // Responsabilidad: lectura, caché y calificación de citas (capa DATA).
 // Permite consultar citas con conexión y recuperar datos
 // guardados cuando no existe conectividad (G1).
-// Permite registrar una calificación post-consulta (H3).
+//
+//   GET /v1/scheduling/appointments/me?page=&limit=   { data, meta }
+//
+// Nombres de especialidad y veterinario se resuelven con el catálogo.
+// Calificaciones (H3): el backend no tiene endpoint; solo funcionan con mocks.
+//
+// Hoy el backend responde 403 "sin client_id asociado (BR-8)" porque el JWT no
+// incluye clientId. Mientras eso siga, la lista se muestra vacía con un aviso
+// (`notice`) en vez de romper Mis citas y el inicio.
 
 import { isAxiosError } from 'axios';
 
 import { httpClient } from '../../../core/api/httpClient';
 import { ENDPOINTS } from '../../../core/api/endpoints';
 import { toHttpError } from '../../../core/api/httpError';
+import { catalogRepository } from '../../../core/catalog/catalogRepository';
 import { ENV } from '../../../core/config/env';
+import { FEATURES, FeatureUnavailableError } from '../../../core/config/features';
 import { cachedRead } from '../../../core/network/cachedRead';
 import { isOnline } from '../../../core/network/connectivity';
 import {
@@ -21,8 +31,14 @@ import { getCurrentAccountId } from '../../../core/storage/sessionStorage';
 
 import type { Appointment, AppointmentRating, AppointmentStatus } from '../domain/Appointment';
 
-import type { AppointmentDto, AppointmentRatingDto, CreateRatingDto } from './appointmentsDto';
+import type {
+  ApiAppointmentDto,
+  AppointmentDto,
+  AppointmentRatingDto,
+  PaginatedDto,
+} from './appointmentsDto';
 import { appointmentsMock } from './appointmentsMock';
+import { saveMockRating } from './ratingsMock';
 
 const APPOINTMENT_STATUSES: AppointmentStatus[] = [
   'reservada',
@@ -31,12 +47,31 @@ const APPOINTMENT_STATUSES: AppointmentStatus[] = [
   'cancelada',
   'completada',
   'realizada',
+  'no_asistio',
 ];
+
+const API_STATUSES: Record<string, AppointmentStatus> = {
+  booked: 'reservada',
+  confirmed: 'confirmada',
+  completed: 'completada',
+  cancelled: 'cancelada',
+  no_show: 'no_asistio',
+};
+
+// Máximo que acepta el backend por página.
+const PAGE_LIMIT = 50;
+// Tope de seguridad para no iterar sin fin si meta viene mal.
+const MAX_PAGES = 20;
+
+export const APPOINTMENTS_UNAVAILABLE_NOTICE =
+  'Mis citas no está disponible temporalmente para tu cuenta. Puedes agendar llamando a la clínica.';
 
 export interface AppointmentsSnapshot {
   appointments: Appointment[];
   isOffline: boolean;
   updatedAt: string | null;
+  // Aviso para mostrar en lugar de la lista cuando el backend no la entrega.
+  notice?: string;
 }
 
 const APPOINTMENTS_ERROR_MESSAGES = {
@@ -162,12 +197,14 @@ export function isCompletedAppointment(status: AppointmentStatus): boolean {
 
 export function canRateAppointment(appointment: Appointment): boolean {
   return (
+    FEATURES.RATINGS &&
     isCompletedAppointment(appointment.status) &&
     appointment.calificada === false &&
     !appointment.calificacion
   );
 }
 
+// Cita de los datos de ejemplo (ENV.USE_MOCKS).
 export function toAppointment(dto: AppointmentDto): Appointment {
   const calificacion = toAppointmentRating(dto.calificacion);
 
@@ -188,18 +225,66 @@ export function toAppointment(dto: AppointmentDto): Appointment {
   };
 }
 
+export interface CatalogNames {
+  specialties: Map<string, string>;
+  vets: Map<string, string>;
+}
+
+// Cita de la API real. Sin calificación: el backend no la registra.
+export function fromApiAppointment(
+  dto: ApiAppointmentDto,
+  names: CatalogNames = { specialties: new Map(), vets: new Map() },
+): Appointment {
+  const specialty = names.specialties.get(dto.specialtyId);
+
+  return {
+    id: dto.id,
+    petId: dto.petId,
+    date: dto.startTime,
+    reason: specialty ?? 'Consulta veterinaria',
+    status: API_STATUSES[dto.status?.toLowerCase()] ?? 'pendiente',
+    veterinarian: names.vets.get(dto.vetUserId) ?? 'Veterinario de la clínica',
+    ...(specialty && { specialty }),
+  };
+}
+
+export async function loadCatalogNames(): Promise<CatalogNames> {
+  const [specialties, vets] = await Promise.all([
+    catalogRepository.getSpecialtyNames(),
+    catalogRepository.getVeterinarianNames(),
+  ]);
+  return { specialties, vets };
+}
+
+async function fetchAllApiAppointments(): Promise<ApiAppointmentDto[]> {
+  const all: ApiAppointmentDto[] = [];
+
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const { data } = await httpClient.get<PaginatedDto<ApiAppointmentDto>>(
+      ENDPOINTS.SCHEDULING.MY_APPOINTMENTS,
+      { params: { page, limit: PAGE_LIMIT } },
+    );
+
+    if (!data || !Array.isArray(data.data)) {
+      throw new Error('La respuesta de citas no tiene un formato válido.');
+    }
+
+    all.push(...data.data);
+
+    if (page >= (data.meta?.totalPages ?? 1)) break;
+  }
+
+  return all;
+}
+
 async function fetchAppointments(): Promise<Appointment[]> {
   if (ENV.USE_MOCKS) {
     return appointmentsMock.map(toAppointment);
   }
 
-  const { data } = await httpClient.get<AppointmentDto[]>(ENDPOINTS.APPOINTMENTS.LIST);
+  const [dtos, names] = await Promise.all([fetchAllApiAppointments(), loadCatalogNames()]);
 
-  if (!Array.isArray(data)) {
-    throw new Error('La respuesta de citas no tiene un formato válido.');
-  }
-
-  return data.map(toAppointment);
+  return dtos.map((dto) => fromApiAppointment(dto, names));
 }
 
 // Actualiza la cita guardada para evitar mostrar una invitación antigua
@@ -264,6 +349,16 @@ export const appointmentsRepository = {
         updatedAt,
       };
     } catch (error) {
+      // 403: la sesión es válida pero el backend aún no asocia la cuenta a un cliente.
+      if (isAxiosError(error) && error.response?.status === 403) {
+        return {
+          appointments: [],
+          isOffline: false,
+          updatedAt: null,
+          notice: APPOINTMENTS_UNAVAILABLE_NOTICE,
+        };
+      }
+
       throw toHttpError(error, APPOINTMENTS_ERROR_MESSAGES);
     }
   },
@@ -275,8 +370,12 @@ export const appointmentsRepository = {
     return snapshot.appointments;
   },
 
-  // H3: registra una única calificación por consulta realizada.
+  // H3: registra una única calificación por consulta realizada (solo mock).
   async createRating(appointment: Appointment, rating: AppointmentRating): Promise<Appointment> {
+    if (!FEATURES.RATINGS) {
+      throw new FeatureUnavailableError('La calificación de citas');
+    }
+
     if (appointment.calificada || appointment.calificacion) {
       throw new AppointmentAlreadyRatedError();
     }
@@ -307,11 +406,6 @@ export const appointmentsRepository = {
       ...(comentario && { comentario }),
     };
 
-    const payload: CreateRatingDto = {
-      citaId: appointment.id,
-      ...normalizedRating,
-    };
-
     pendingRatings.add(pendingKey);
 
     let accountId: string | null | undefined;
@@ -329,7 +423,7 @@ export const appointmentsRepository = {
 
       const ratingKey = buildRatingKey(generation, accountId, appointment.id);
 
-      // BR-13: impide un segundo POST incluso si la cita
+      // BR-13: impide un segundo envío incluso si la cita
       // recibida contiene información desactualizada.
       if (confirmedRatings.has(ratingKey)) {
         throw new AppointmentAlreadyRatedError();
@@ -347,26 +441,11 @@ export const appointmentsRepository = {
         throw new AppointmentAlreadyRatedError();
       }
 
-      if (ENV.USE_MOCKS) {
-        const mockAppointment = appointmentsMock.find((item) => item.id === appointment.id);
+      const result = await saveMockRating(appointment.id, normalizedRating);
 
-        if (!mockAppointment) {
-          throw new Error('No se encontró la cita.');
-        }
-
-        if (mockAppointment.calificada || mockAppointment.calificacion) {
-          throw new AppointmentAlreadyRatedError();
-        }
-
-        if (!canRateAppointment(toAppointment(mockAppointment))) {
-          throw new Error(RATING_ERROR_MESSAGES.unprocessableEntity);
-        }
-
-        mockAppointment.calificada = true;
-        mockAppointment.calificacion = normalizedRating;
-      } else {
-        await httpClient.post(ENDPOINTS.RATINGS.CREATE, payload);
-      }
+      if (result === 'not-found') throw new Error('No se encontró la cita.');
+      if (result === 'already-rated') throw new AppointmentAlreadyRatedError();
+      if (result === 'not-completed') throw new Error(RATING_ERROR_MESSAGES.unprocessableEntity);
 
       if (generation !== getCacheGeneration()) {
         throw new Error('La sesión ha cambiado.');
@@ -383,10 +462,7 @@ export const appointmentsRepository = {
         calificacion: normalizedRating,
       };
     } catch (error) {
-      if (
-        error instanceof AppointmentAlreadyRatedError ||
-        (isAxiosError(error) && error.response?.status === 409)
-      ) {
+      if (error instanceof AppointmentAlreadyRatedError) {
         if (accountId && generation === getCacheGeneration()) {
           rememberRating(generation, accountId, appointment.id);
 

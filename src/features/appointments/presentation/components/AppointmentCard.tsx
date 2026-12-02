@@ -64,6 +64,12 @@ const STATUS_STYLE: Record<
     tint: colors.tintGray,
     label: 'Realizada',
   },
+
+  no_asistio: {
+    color: colors.statusCancelled,
+    tint: colors.tintRed,
+    label: 'No asistió',
+  },
 };
 
 interface AppointmentCardProps {
@@ -92,7 +98,7 @@ export function AppointmentCard({
 
   const showActions = Boolean(onReschedule || onCancel);
 
-  const muted = appointment.status === 'cancelada';
+  const muted = appointment.status === 'cancelada' || appointment.status === 'no_asistio';
 
   // Busca la mascota de esta cita, no necesariamente
   // la mascota seleccionada actualmente.

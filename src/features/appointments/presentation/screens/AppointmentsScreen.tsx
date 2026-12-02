@@ -75,6 +75,7 @@ export default function AppointmentsScreen({ navigation, route }: Props) {
     isRefreshing,
     isOffline,
     updatedAt,
+    notice,
     error,
     refetch,
     updateAppointment,
@@ -177,7 +178,7 @@ export default function AppointmentsScreen({ navigation, route }: Props) {
 
   const canCancelAppointment = (appointment: Appointment): boolean => {
     return (
-      appointment.status === 'reservada' &&
+      (appointment.status === 'reservada' || appointment.status === 'confirmada') &&
       new Date(appointment.date).getTime() > now &&
       !isSubmitting &&
       cancellingId === null &&
@@ -305,7 +306,17 @@ export default function AppointmentsScreen({ navigation, route }: Props) {
         >
           {isOffline && <OfflineBanner updatedAt={updatedAt} />}
 
-          {visible.length === 0 ? (
+          {notice ? (
+            <View style={styles.emptyCard} accessibilityLiveRegion="polite">
+              <View style={styles.emptyIcon}>
+                <Ionicons name="time-outline" size={28} color={colors.appHeading} />
+              </View>
+
+              <Text style={styles.emptyTitle}>Mis citas no está disponible</Text>
+
+              <Text style={styles.emptyText}>{notice}</Text>
+            </View>
+          ) : visible.length === 0 ? (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIcon}>
                 <Ionicons name="calendar-outline" size={28} color={colors.appHeading} />

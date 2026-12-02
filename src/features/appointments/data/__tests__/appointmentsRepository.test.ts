@@ -1,6 +1,3 @@
-import { AxiosError, type AxiosResponse } from 'axios';
-
-import { httpClient } from '../../../../core/api/httpClient';
 import { isOnline } from '../../../../core/network/connectivity';
 import type { Appointment, AppointmentRating } from '../../domain/Appointment';
 import {
@@ -9,6 +6,17 @@ import {
   canRateAppointment,
   toAppointment,
 } from '../appointmentsRepository';
+import { saveMockRating } from '../ratingsMock';
+
+// Las calificaciones no tienen endpoint: solo existen con mocks.
+jest.mock('../../../../core/config/features', () => ({
+  FEATURES: { RATINGS: true },
+  FeatureUnavailableError: class extends Error {},
+}));
+
+jest.mock('../ratingsMock', () => ({
+  saveMockRating: jest.fn(),
+}));
 
 jest.mock('../../../../core/config/env', () => ({
   ENV: {
@@ -41,7 +49,7 @@ jest.mock('../../../../core/storage/offlineCache', () => ({
   writeCache: jest.fn().mockResolvedValue(undefined),
 }));
 
-const post = httpClient.post as jest.Mock;
+const saveRating = saveMockRating as jest.Mock;
 const online = isOnline as jest.Mock;
 
 let appointment: Appointment;
@@ -52,17 +60,11 @@ const rating: AppointmentRating = {
   comentario: 'Excelente atención.',
 };
 
-function httpError(status: number): AxiosError {
-  return new AxiosError('error', String(status), undefined, undefined, {
-    status,
-  } as AxiosResponse);
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
 
   online.mockResolvedValue(true);
-  post.mockResolvedValue({ status: 201 });
+  saveRating.mockResolvedValue('ok');
 
   appointmentCounter += 1;
 
@@ -122,11 +124,10 @@ describe('H3: elegibilidad de citas', () => {
 });
 
 describe('H3: appointmentsRepository.createRating', () => {
-  it('envía la calificación mediante POST /calificaciones', async () => {
+  it('guarda la calificación', async () => {
     const result = await appointmentsRepository.createRating(appointment, rating);
 
-    expect(post).toHaveBeenCalledWith('/calificaciones', {
-      citaId: appointment.id,
+    expect(saveRating).toHaveBeenCalledWith(appointment.id, {
       estrellas: 5,
       comentario: 'Excelente atención.',
     });
@@ -140,8 +141,7 @@ describe('H3: appointmentsRepository.createRating', () => {
       estrellas: 3,
     });
 
-    expect(post).toHaveBeenCalledWith('/calificaciones', {
-      citaId: appointment.id,
+    expect(saveRating).toHaveBeenCalledWith(appointment.id, {
       estrellas: 3,
     });
   });
@@ -153,7 +153,7 @@ describe('H3: appointmentsRepository.createRating', () => {
       }),
     ).rejects.toThrow('Selecciona entre 1 y 5 estrellas.');
 
-    expect(post).not.toHaveBeenCalled();
+    expect(saveRating).not.toHaveBeenCalled();
   });
 
   it('permite un comentario de exactamente 500 caracteres', async () => {
@@ -164,8 +164,7 @@ describe('H3: appointmentsRepository.createRating', () => {
       comentario,
     });
 
-    expect(post).toHaveBeenCalledWith('/calificaciones', {
-      citaId: appointment.id,
+    expect(saveRating).toHaveBeenCalledWith(appointment.id, {
       estrellas: 5,
       comentario,
     });
@@ -179,39 +178,39 @@ describe('H3: appointmentsRepository.createRating', () => {
       }),
     ).rejects.toThrow('El comentario no puede superar los 500 caracteres.');
 
-    expect(post).not.toHaveBeenCalled();
+    expect(saveRating).not.toHaveBeenCalled();
   });
 
-  it('409: informa que la cita ya fue calificada', async () => {
-    post.mockRejectedValue(httpError(409));
+  it('ya calificada: informa que la cita ya fue calificada', async () => {
+    saveRating.mockResolvedValue('already-rated');
 
     await expect(appointmentsRepository.createRating(appointment, rating)).rejects.toBeInstanceOf(
       AppointmentAlreadyRatedError,
     );
   });
 
-  it('422: informa que la cita no está realizada', async () => {
-    post.mockRejectedValue(httpError(422));
+  it('no realizada: informa que la cita no está realizada', async () => {
+    saveRating.mockResolvedValue('not-completed');
 
     await expect(appointmentsRepository.createRating(appointment, rating)).rejects.toThrow(
       'Solo puedes calificar citas realizadas.',
     );
   });
 
-  it('sin conexión: no realiza el POST', async () => {
+  it('sin conexión: no guarda nada', async () => {
     online.mockResolvedValue(false);
 
     await expect(appointmentsRepository.createRating(appointment, rating)).rejects.toThrow(
       'No hay conexión para enviar la calificación.',
     );
 
-    expect(post).not.toHaveBeenCalled();
+    expect(saveRating).not.toHaveBeenCalled();
   });
 
   it('bloquea dos envíos simultáneos para una misma cita', async () => {
     let resolvePost: (value: unknown) => void = () => {};
 
-    post.mockReturnValue(
+    saveRating.mockReturnValue(
       new Promise((resolve) => {
         resolvePost = resolve;
       }),
@@ -223,13 +222,13 @@ describe('H3: appointmentsRepository.createRating', () => {
 
     await expect(second).rejects.toThrow('Ya se está enviando esta calificación.');
 
-    resolvePost({ status: 201 });
+    resolvePost('ok');
 
     await expect(first).resolves.toMatchObject({
       calificada: true,
     });
 
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(saveRating).toHaveBeenCalledTimes(1);
   });
 
   it('impide calificar nuevamente una cita actualizada', async () => {
@@ -239,16 +238,16 @@ describe('H3: appointmentsRepository.createRating', () => {
       appointmentsRepository.createRating(updatedAppointment, rating),
     ).rejects.toBeInstanceOf(AppointmentAlreadyRatedError);
 
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(saveRating).toHaveBeenCalledTimes(1);
   });
 
-  it('impide repetir el POST utilizando una cita desactualizada', async () => {
+  it('impide repetir el envío utilizando una cita desactualizada', async () => {
     await appointmentsRepository.createRating(appointment, rating);
 
     await expect(appointmentsRepository.createRating(appointment, rating)).rejects.toBeInstanceOf(
       AppointmentAlreadyRatedError,
     );
 
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(saveRating).toHaveBeenCalledTimes(1);
   });
 });
