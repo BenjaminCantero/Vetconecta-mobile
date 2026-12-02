@@ -7,18 +7,20 @@
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { ENV } from '../../core/config/env';
+import { catalogRepository } from '../../core/catalog/catalogRepository';
 import { colors } from '../../core/theme/colors';
 import { fonts } from '../../core/theme/typography';
 
 export function EmergencyCard() {
+  // El número oficial se pide al tocar: siempre el vigente y, si la API no
+  // responde, el repositorio cae al número configurado en ENV.
   const handleCall = async () => {
-    const url = `tel:${ENV.EMERGENCY_PHONE}`;
+    const phone = await catalogRepository.getEmergencyPhone();
 
     try {
-      await Linking.openURL(url);
+      await Linking.openURL(`tel:${phone}`);
     } catch {
-      Alert.alert('No se pudo llamar', `Marca directamente el ${ENV.EMERGENCY_PHONE}.`);
+      Alert.alert('No se pudo llamar', `Marca directamente el ${phone}.`);
     }
   };
 
