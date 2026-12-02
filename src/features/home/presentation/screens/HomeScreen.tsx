@@ -49,6 +49,7 @@ import { colors } from '../../../../core/theme/colors';
 import { fonts } from '../../../../core/theme/typography';
 import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import type { TabParamList } from '../../../../core/navigation/TabNavigator';
+import { FEATURES } from '../../../../core/config/features';
 import { medicationRemindersMock } from '../../data/medicationRemindersMock';
 import { HeroAppointmentCard, MedicationReminderCard } from '../components';
 
@@ -223,9 +224,10 @@ export default function HomeScreen({ navigation }: Props) {
 
   // Solo el recordatorio de la mascota activa; el mock aún se relaciona por
   // nombre porque los tratamientos no tienen dominio propio.
-  const reminder = medicationRemindersMock.find(
-    (item) => !activePet || item.petName === activePet.name,
-  );
+  // Sin servicio de tratamientos en el backend, solo se muestra con datos mock.
+  const reminder = FEATURES.MEDICATION_REMINDERS
+    ? medicationRemindersMock.find((item) => !activePet || item.petName === activePet.name)
+    : undefined;
 
   const featuredPetId = activePetId ?? pets[0]?.id;
 

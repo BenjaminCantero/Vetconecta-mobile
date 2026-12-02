@@ -2,12 +2,12 @@
 // Implementa el contrato PushRepository del dominio sobre core/notifications (expo-notifications)
 // y registra el token en el backend vía httpClient.
 //
-// Mientras ENV.USE_MOCKS esté activo, el token NO se envía al backend (el endpoint aún no existe);
-// en desarrollo se imprime en la consola de Metro para copiarlo en la consola de Firebase.
+// notifications-service aún no expone una ruta pública para registrar el token
+// (solo tiene /internal/reminders), así que el token NO se envía al backend. En
+// desarrollo se imprime en la consola de Metro para copiarlo en la consola de
+// Firebase. Cuando exista POST /v1/notifications/devices, se envía aquí con
+// toRegisterDeviceRequestDto.
 
-import { ENDPOINTS } from '../../../core/api/endpoints';
-import { httpClient } from '../../../core/api/httpClient';
-import { ENV } from '../../../core/config/env';
 import {
   createRemindersChannel,
   getNativePushToken,
@@ -19,7 +19,7 @@ import {
 import type { DeviceToken, PushRepository } from '../domain/usePushRegistration';
 import type { RegisterDeviceRequestDto } from './deviceDto';
 
-function toRegisterDeviceRequestDto(device: DeviceToken): RegisterDeviceRequestDto {
+export function toRegisterDeviceRequestDto(device: DeviceToken): RegisterDeviceRequestDto {
   return {
     token: device.token,
     plataforma: device.platform,
@@ -52,12 +52,5 @@ export const pushRepository: PushRepository = {
     if (__DEV__) {
       console.log(`[push] Token ${device.platform} del dispositivo:\n${device.token}`);
     }
-
-    if (ENV.USE_MOCKS) return;
-
-    await httpClient.post(
-      ENDPOINTS.NOTIFICATIONS.REGISTER_DEVICE,
-      toRegisterDeviceRequestDto(device),
-    );
   },
 };
