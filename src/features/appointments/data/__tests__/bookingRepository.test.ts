@@ -1,9 +1,10 @@
 // Pruebas unitarias de bookingRepository (D2) con respuestas HTTP simuladas:
-// 201, 409, 400, 401 y sin red, más el bloqueo de envíos duplicados y la
-// cancelación con PATCH.
+// 201, 409, 400, 401, 403 y sin red, más el bloqueo de envíos duplicados y la
+// cancelación con PATCH, contra el contrato de scheduling-service.
 
 import { AxiosError, type AxiosResponse } from 'axios';
 
+import { ENDPOINTS } from '../../../../core/api/endpoints';
 import { httpClient } from '../../../../core/api/httpClient';
 import { isOnline } from '../../../../core/network/connectivity';
 import {
@@ -12,7 +13,7 @@ import {
   SinConexionError,
 } from '../../domain/bookingErrors';
 import type { BookingRequest } from '../../domain/useBookAppointment';
-import type { AppointmentDto } from '../appointmentsDto';
+import type { ApiAppointmentDto } from '../appointmentsDto';
 import { bookingRepository } from '../bookingRepository';
 
 jest.mock('../../../../core/config/env', () => ({
@@ -27,6 +28,13 @@ jest.mock('../../../../core/network/connectivity', () => ({
   isOnline: jest.fn(),
 }));
 
+jest.mock('../../../../core/catalog/catalogRepository', () => ({
+  catalogRepository: {
+    getSpecialtyNames: jest.fn().mockResolvedValue(new Map([['esp-1', 'Medicina general']])),
+    getVeterinarianNames: jest.fn().mockResolvedValue(new Map([['vet-1', 'Vet One']])),
+  },
+}));
+
 const post = httpClient.post as jest.Mock;
 const patch = httpClient.patch as jest.Mock;
 const online = isOnline as jest.Mock;
@@ -35,17 +43,22 @@ const request: BookingRequest = {
   petId: 'pet-1',
   veterinarianId: 'vet-1',
   specialtyId: 'esp-1',
-  date: '2026-10-20',
-  hour: '10:30',
+  date: '2026-12-10',
+  hour: '09:00',
+  startTime: '2026-12-10T09:00:00-03:00',
 };
 
-const reservedDto: AppointmentDto = {
+const bookedDto: ApiAppointmentDto = {
   id: 'cita-1',
-  id_mascota: 'pet-1',
-  fecha: '2026-10-20T10:30:00',
-  motivo: 'Consulta',
-  estado: 'reservada',
-  veterinario: 'Dra. Rojas',
+  petId: 'pet-1',
+  clientId: 'client-1',
+  vetUserId: 'vet-1',
+  specialtyId: 'esp-1',
+  startTime: '2026-12-10T12:00:00.000Z',
+  endTime: '2026-12-10T12:30:00.000Z',
+  status: 'booked',
+  channel: 'app',
+  cancelledAt: null,
 };
 
 function httpError(status: number, data?: unknown): AxiosError {
@@ -61,19 +74,24 @@ beforeEach(() => {
 });
 
 describe('bookingRepository.reserve', () => {
-  it('201: devuelve la cita creada en estado reservada', async () => {
-    post.mockResolvedValue({ status: 201, data: reservedDto });
+  it('201: envía el contrato del backend y devuelve la cita reservada', async () => {
+    post.mockResolvedValue({ status: 201, data: bookedDto });
 
     const appointment = await bookingRepository.reserve(request);
 
-    expect(post).toHaveBeenCalledWith('/citas', {
-      id_mascota: 'pet-1',
-      id_veterinario: 'vet-1',
-      id_especialidad: 'esp-1',
-      fecha: '2026-10-20',
-      hora: '10:30',
+    expect(post).toHaveBeenCalledWith(ENDPOINTS.SCHEDULING.APPOINTMENTS, {
+      petId: 'pet-1',
+      vetUserId: 'vet-1',
+      specialtyId: 'esp-1',
+      startTime: '2026-12-10T09:00:00-03:00',
     });
-    expect(appointment).toMatchObject({ id: 'cita-1', status: 'reservada' });
+    expect(appointment).toMatchObject({
+      id: 'cita-1',
+      status: 'reservada',
+      veterinarian: 'Vet One',
+      specialty: 'Medicina general',
+      date: bookedDto.startTime,
+    });
   });
 
   it('409: lanza HoraNoDisponibleError', async () => {
@@ -83,7 +101,7 @@ describe('bookingRepository.reserve', () => {
   });
 
   it('400: lanza ReservaInvalidaError con el mensaje del backend', async () => {
-    post.mockRejectedValue(httpError(400, { mensaje: 'La fecha ya pasó.' }));
+    post.mockRejectedValue(httpError(400, { statusCode: 400, message: ['La fecha ya pasó.'] }));
 
     const promise = bookingRepository.reserve(request);
 
@@ -107,6 +125,16 @@ describe('bookingRepository.reserve', () => {
     );
   });
 
+  it('403 (BR-8): explica que la cuenta aún no puede reservar', async () => {
+    post.mockRejectedValue(
+      httpError(403, { message: 'La mascota no pertenece a tu cuenta (BR-8).' }),
+    );
+
+    await expect(bookingRepository.reserve(request)).rejects.toThrow(
+      'Tu cuenta aún no puede reservar desde la app. Llama a la clínica para agendar.',
+    );
+  });
+
   it('sin red: lanza SinConexionError y no envía nada', async () => {
     online.mockResolvedValue(false);
 
@@ -120,7 +148,8 @@ describe('bookingRepository.reserve', () => {
 
     const first = bookingRepository.reserve(request);
     const second = bookingRepository.reserve(request);
-    resolvePost({ status: 201, data: reservedDto });
+
+    resolvePost({ status: 201, data: bookedDto });
 
     await expect(first).resolves.toMatchObject({ id: 'cita-1' });
     await expect(second).resolves.toMatchObject({ id: 'cita-1' });
@@ -129,7 +158,7 @@ describe('bookingRepository.reserve', () => {
 
   it('permite reservar de nuevo cuando el envío anterior terminó', async () => {
     post.mockRejectedValueOnce(httpError(409));
-    post.mockResolvedValueOnce({ status: 201, data: reservedDto });
+    post.mockResolvedValueOnce({ status: 201, data: bookedDto });
 
     await expect(bookingRepository.reserve(request)).rejects.toBeInstanceOf(HoraNoDisponibleError);
     await expect(bookingRepository.reserve(request)).resolves.toMatchObject({ id: 'cita-1' });
@@ -138,13 +167,21 @@ describe('bookingRepository.reserve', () => {
 });
 
 describe('bookingRepository.cancel', () => {
-  it('llama a PATCH /citas/:id/cancelar y devuelve la cita cancelada', async () => {
-    patch.mockResolvedValue({ status: 200, data: { ...reservedDto, estado: 'cancelada' } });
+  it('llama a PATCH /v1/scheduling/appointments/:id/cancel sin cuerpo', async () => {
+    patch.mockResolvedValue({ status: 200, data: { ...bookedDto, status: 'cancelled' } });
 
     const appointment = await bookingRepository.cancel('cita-1');
 
-    expect(patch).toHaveBeenCalledWith('/citas/cita-1/cancelar');
+    expect(patch).toHaveBeenCalledWith('/v1/scheduling/appointments/cita-1/cancel');
     expect(appointment.status).toBe('cancelada');
+  });
+
+  it('409: la cita ya no se puede cancelar', async () => {
+    patch.mockRejectedValue(httpError(409));
+
+    await expect(bookingRepository.cancel('cita-1')).rejects.toThrow(
+      'Esta cita ya no se puede cancelar.',
+    );
   });
 
   it('sin red: lanza SinConexionError y no envía nada', async () => {

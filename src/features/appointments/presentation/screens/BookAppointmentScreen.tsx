@@ -22,7 +22,8 @@ import type { RootStackParamList } from '../../../../core/navigation/RootNavigat
 import { colors } from '../../../../core/theme/colors';
 import { fonts } from '../../../../core/theme/typography';
 import { useActivePet } from '../../../../shared/context/ActivePetContext';
-import { bookingSpecialtiesMock, bookingVeterinariansMock } from '../../data/bookingCatalogMock';
+import { catalogRepository } from '../../../../core/catalog/catalogRepository';
+import { useFetch } from '../../../../shared/hooks/useFetch';
 import { availabilityRepository } from '../../data/availabilityRepository';
 import { useAvailability } from '../../domain/useAvailability';
 import { bookingRepository } from '../../data/bookingRepository';
@@ -101,17 +102,18 @@ export default function BookAppointmentScreen({ navigation }: Props) {
     }
   }, [pets.length, step]);
 
-  const veterinarians = useMemo(
-    () =>
-      bookingVeterinariansMock.filter(
-        (vet) => specialtyId !== null && vet.specialtyIds.includes(specialtyId),
-      ),
+  // Catálogo real: especialidades activas y veterinarios que atienden la elegida.
+  const specialtiesQuery = useFetch(() => catalogRepository.getSpecialties(), []);
+  const veterinariansQuery = useFetch(
+    () => (specialtyId ? catalogRepository.getVeterinarians(specialtyId) : Promise.resolve([])),
     [specialtyId],
   );
+  const specialties = useMemo(() => specialtiesQuery.data ?? [], [specialtiesQuery.data]);
+  const veterinarians = useMemo(() => veterinariansQuery.data ?? [], [veterinariansQuery.data]);
 
   const selectedPet = pets.find((pet) => pet.id === petId);
-  const selectedSpecialty = bookingSpecialtiesMock.find((item) => item.id === specialtyId);
-  const selectedVeterinarian = bookingVeterinariansMock.find((item) => item.id === veterinarianId);
+  const selectedSpecialty = specialties.find((item) => item.id === specialtyId);
+  const selectedVeterinarian = veterinarians.find((item) => item.id === veterinarianId);
 
   const availabilityQuery = useMemo(
     () => ({
@@ -123,7 +125,7 @@ export default function BookAppointmentScreen({ navigation }: Props) {
     [petId, specialtyId, veterinarianId, date, step],
   );
 
-  const { availableHours, isLoading, error, refetch } = useAvailability(
+  const { slots, availableHours, isLoading, error, refetch } = useAvailability(
     availabilityRepository,
     availabilityQuery,
   );
@@ -206,6 +208,14 @@ export default function BookAppointmentScreen({ navigation }: Props) {
       return;
     }
 
+    const slot = slots.find((item) => item.hour === hour);
+    if (!slot) {
+      setStep(4);
+      setHour(null);
+      Alert.alert('Horario no válido', 'Vuelve a elegir una hora disponible.');
+      return;
+    }
+
     submittingRef.current = true;
     try {
       const appointment = await reserve({
@@ -214,6 +224,7 @@ export default function BookAppointmentScreen({ navigation }: Props) {
         veterinarianId,
         date,
         hour,
+        startTime: slot.startTime,
       });
 
       if (appointment) {
@@ -373,9 +384,27 @@ export default function BookAppointmentScreen({ navigation }: Props) {
             <Text style={styles.description}>
               ¿Qué tipo de atención necesita {selectedPet?.name ?? 'tu mascota'}?
             </Text>
-            {bookingSpecialtiesMock.map((item) =>
-              renderOption(item.id, item.name, '', specialtyId === item.id, () =>
-                handleSelectSpecialty(item.id),
+            {specialtiesQuery.isLoading && specialties.length === 0 && (
+              <ActivityIndicator
+                color={colors.appHeading}
+                accessibilityLabel="Cargando especialidades"
+              />
+            )}
+            {specialtiesQuery.error && (
+              <Pressable onPress={specialtiesQuery.refetch} accessibilityRole="button">
+                <Text style={styles.description}>
+                  {specialtiesQuery.error.message || 'No se pudieron cargar las especialidades.'}{' '}
+                  Toca para reintentar.
+                </Text>
+              </Pressable>
+            )}
+            {specialties.map((item) =>
+              renderOption(
+                item.id,
+                item.name,
+                `${item.durationMinutes} min aprox.`,
+                specialtyId === item.id,
+                () => handleSelectSpecialty(item.id),
               ),
             )}
           </>
@@ -396,12 +425,28 @@ export default function BookAppointmentScreen({ navigation }: Props) {
                 () => handleSelectVeterinarian(vet.id),
               ),
             )}
-            {veterinarians.length === 0 && (
-              <Text style={styles.description}>
-                No hay profesionales disponibles para esta especialidad. Vuelve atrás y elige otra
-                especialidad.
-              </Text>
+            {veterinariansQuery.isLoading && (
+              <ActivityIndicator
+                color={colors.appHeading}
+                accessibilityLabel="Cargando profesionales"
+              />
             )}
+            {veterinariansQuery.error && (
+              <Pressable onPress={veterinariansQuery.refetch} accessibilityRole="button">
+                <Text style={styles.description}>
+                  {veterinariansQuery.error.message || 'No se pudieron cargar los profesionales.'}{' '}
+                  Toca para reintentar.
+                </Text>
+              </Pressable>
+            )}
+            {!veterinariansQuery.isLoading &&
+              !veterinariansQuery.error &&
+              veterinarians.length === 0 && (
+                <Text style={styles.description}>
+                  No hay profesionales disponibles para esta especialidad. Vuelve atrás y elige otra
+                  especialidad.
+                </Text>
+              )}
           </>
         )}
 

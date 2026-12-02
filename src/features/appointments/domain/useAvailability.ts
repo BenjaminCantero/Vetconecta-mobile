@@ -10,8 +10,15 @@ import { useMemo } from 'react';
 import { useFetch } from '../../../shared/hooks/useFetch';
 import type { AvailabilityQuery } from '../data/availabilityRepository';
 
+// Bloque reservable. `hour` (HH:mm, hora de la clínica) es lo que ve el dueño;
+// `startTime` (ISO con offset) es lo que se envía al reservar.
+export interface AvailabilitySlot {
+  hour: string;
+  startTime: string;
+}
+
 export interface AvailabilityRepository {
-  getAvailability: (query: AvailabilityQuery) => Promise<string[]>;
+  getAvailability: (query: AvailabilityQuery) => Promise<AvailabilitySlot[]>;
 }
 
 function isCompleteQuery(query: Partial<AvailabilityQuery>): query is AvailabilityQuery {
@@ -24,12 +31,13 @@ export function useAvailability(
 ) {
   const isQueryComplete = isCompleteQuery(query);
 
-  const { data, isLoading, error, refetch } = useFetch<string[]>(
+  const { data, isLoading, error, refetch } = useFetch<AvailabilitySlot[]>(
     () => (isQueryComplete ? availabilityRepository.getAvailability(query) : Promise.resolve([])),
     [isQueryComplete, query.petId, query.specialty, query.veterinarian, query.date],
   );
 
-  const availableHours = useMemo(() => data ?? [], [data]);
+  const slots = useMemo(() => data ?? [], [data]);
+  const availableHours = useMemo(() => slots.map((slot) => slot.hour), [slots]);
 
-  return { availableHours, isLoading: isQueryComplete && isLoading, error, refetch };
+  return { slots, availableHours, isLoading: isQueryComplete && isLoading, error, refetch };
 }
