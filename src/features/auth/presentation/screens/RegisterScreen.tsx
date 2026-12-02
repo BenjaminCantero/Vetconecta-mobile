@@ -30,7 +30,7 @@ export default function RegisterScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
 
-  const { register, isLoading } = useAuthSession();
+  const { register, isSubmitting } = useAuthSession();
 
   const [nombres, setNombres] = useState('');
   const [apellidos, setApellidos] = useState('');
@@ -223,8 +223,8 @@ export default function RegisterScreen() {
           <AuthButton
             label="Crear cuenta"
             onPress={handleRegister}
-            loading={isLoading}
-            disabled={isLoading}
+            loading={isSubmitting}
+            disabled={isSubmitting}
           />
 
           <View style={styles.loginRow}>

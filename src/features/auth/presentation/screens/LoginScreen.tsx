@@ -40,7 +40,7 @@ export default function LoginScreen() {
   // Desde CreatePassword llegan el correo y el aviso de contraseña creada.
   const route = useRoute<RouteProp<RootStackParamList, 'Login'>>();
 
-  const { login, isLoading } = useAuthSession();
+  const { login, isSubmitting } = useAuthSession();
 
   const [email, setEmail] = useState(route.params?.email ?? '');
   const [password, setPassword] = useState('');
@@ -186,8 +186,8 @@ export default function LoginScreen() {
           <AuthButton
             label="Ingresar"
             onPress={handleLogin}
-            loading={isLoading}
-            disabled={isLoading}
+            loading={isSubmitting}
+            disabled={isSubmitting}
           />
 
           <View style={styles.footer}>

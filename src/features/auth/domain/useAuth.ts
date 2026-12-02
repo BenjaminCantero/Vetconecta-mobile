@@ -90,7 +90,12 @@ export interface AuthRepository {
 export function useAuth(authRepository: AuthRepository) {
   const [user, setUser] = useState<User | null>(null);
 
+  // Solo la recuperación de la sesión guardada: RootNavigator no dibuja nada
+  // mientras es true. Las acciones (login, registro...) usan isSubmitting para
+  // no desmontar la pantalla y poder mostrar su error.
   const [isLoading, setIsLoading] = useState(true);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // ---------------------------------------------------------------------------
   // RECUPERAR SESIÓN GUARDADA
@@ -132,7 +137,7 @@ export function useAuth(authRepository: AuthRepository) {
 
   const login = useCallback(
     async (credentials: Credentials) => {
-      setIsLoading(true);
+      setIsSubmitting(true);
 
       try {
         const { user: loggedUser } = await authRepository.login(credentials);
@@ -141,7 +146,7 @@ export function useAuth(authRepository: AuthRepository) {
 
         return loggedUser;
       } finally {
-        setIsLoading(false);
+        setIsSubmitting(false);
       }
     },
     [authRepository],
@@ -153,12 +158,12 @@ export function useAuth(authRepository: AuthRepository) {
 
   const register = useCallback(
     async (data: RegisterData) => {
-      setIsLoading(true);
+      setIsSubmitting(true);
 
       try {
         await authRepository.register(data);
       } finally {
-        setIsLoading(false);
+        setIsSubmitting(false);
       }
     },
     [authRepository],
@@ -170,12 +175,12 @@ export function useAuth(authRepository: AuthRepository) {
 
   const requestPasswordReset = useCallback(
     async (data: PasswordResetData) => {
-      setIsLoading(true);
+      setIsSubmitting(true);
 
       try {
         await authRepository.requestPasswordReset(data);
       } finally {
-        setIsLoading(false);
+        setIsSubmitting(false);
       }
     },
     [authRepository],
@@ -213,6 +218,8 @@ export function useAuth(authRepository: AuthRepository) {
     user,
 
     isLoading,
+
+    isSubmitting,
 
     isAuthenticated: !!user,
 

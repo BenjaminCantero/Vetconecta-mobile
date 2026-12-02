@@ -28,7 +28,7 @@ export default function ForgotPasswordScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
 
-  const { requestPasswordReset, isLoading } = useAuthSession();
+  const { requestPasswordReset, isSubmitting } = useAuthSession();
 
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -135,8 +135,8 @@ export default function ForgotPasswordScreen() {
           <AuthButton
             label={requestError ? 'Reintentar' : 'Enviar'}
             onPress={handleSend}
-            loading={isLoading}
-            disabled={isLoading}
+            loading={isSubmitting}
+            disabled={isSubmitting}
           />
 
           <View style={styles.notice}>
