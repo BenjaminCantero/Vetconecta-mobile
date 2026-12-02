@@ -1,17 +1,19 @@
+// GET /v1/clients/me → 200 (clients-pets-service, solo rol owner).
 export interface OwnerProfileDto {
-  nombres: string;
-  apellidos: string;
+  id: string;
+  userId: string;
   rut: string;
+  firstName: string;
+  lastName: string;
   email: string;
-  telefono: string;
+  phone: string | null;
+  address: string | null;
+  district: string | null;
+  active: boolean;
 }
 
+// PATCH /v1/clients/me. El backend rechaza cambios de RUT y nombre (BR-15).
 export interface UpdateContactDto {
   email: string;
-  telefono: string;
-}
-
-export interface ChangePasswordDto {
-  password_actual: string;
-  password_nueva: string;
+  phone: string;
 }

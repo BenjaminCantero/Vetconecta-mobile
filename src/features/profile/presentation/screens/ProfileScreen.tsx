@@ -15,6 +15,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FEATURES } from '../../../../core/config/features';
 import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import { colors } from '../../../../core/theme/colors';
 import { fonts } from '../../../../core/theme/typography';
@@ -258,60 +259,64 @@ export default function ProfileScreen({ navigation }: Props) {
             />
           </View>
 
-          <View style={styles.section}>
-            <Pressable
-              onPress={() => setShowPasswordForm((visible) => !visible)}
-              style={styles.passwordToggle}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showPasswordForm }}
-            >
-              <View>
-                <Text style={styles.sectionTitle}>Contraseña</Text>
-                <Text style={styles.helper}>Actualiza tu acceso cuando lo necesites.</Text>
-              </View>
-              <Ionicons
-                name={showPasswordForm ? 'chevron-up' : 'chevron-down'}
-                size={22}
-                color={colors.appHeading}
-              />
-            </Pressable>
+          {FEATURES.CHANGE_PASSWORD ? (
+            <View style={styles.section}>
+              <Pressable
+                onPress={() => setShowPasswordForm((visible) => !visible)}
+                style={styles.passwordToggle}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showPasswordForm }}
+              >
+                <View>
+                  <Text style={styles.sectionTitle}>Contraseña</Text>
+                  <Text style={styles.helper}>Actualiza tu acceso cuando lo necesites.</Text>
+                </View>
+                <Ionicons
+                  name={showPasswordForm ? 'chevron-up' : 'chevron-down'}
+                  size={22}
+                  color={colors.appHeading}
+                />
+              </Pressable>
 
-            {showPasswordForm ? (
-              <View style={styles.passwordForm}>
-                <Field
-                  label="Contraseña actual"
-                  value={currentPassword}
-                  error={passwordErrors.current}
-                  onChangeText={setCurrentPassword}
-                  secureTextEntry
-                  textContentType="password"
-                />
-                <Field
-                  label="Nueva contraseña"
-                  value={newPassword}
-                  error={passwordErrors.password}
-                  onChangeText={setNewPassword}
-                  secureTextEntry
-                  textContentType="newPassword"
-                />
-                <Field
-                  label="Confirmar nueva contraseña"
-                  value={confirmation}
-                  error={passwordErrors.confirmation}
-                  onChangeText={setConfirmation}
-                  secureTextEntry
-                  textContentType="newPassword"
-                />
-                <Text style={styles.passwordHint}>Mínimo 8 caracteres, con letras y números.</Text>
-                {passwordMessage ? <Text style={styles.error}>{passwordMessage}</Text> : null}
-                <Button
-                  label={passwordSaving ? 'Cambiando…' : 'Cambiar contraseña'}
-                  onPress={() => void savePassword()}
-                  disabled={passwordSaving}
-                />
-              </View>
-            ) : null}
-          </View>
+              {showPasswordForm ? (
+                <View style={styles.passwordForm}>
+                  <Field
+                    label="Contraseña actual"
+                    value={currentPassword}
+                    error={passwordErrors.current}
+                    onChangeText={setCurrentPassword}
+                    secureTextEntry
+                    textContentType="password"
+                  />
+                  <Field
+                    label="Nueva contraseña"
+                    value={newPassword}
+                    error={passwordErrors.password}
+                    onChangeText={setNewPassword}
+                    secureTextEntry
+                    textContentType="newPassword"
+                  />
+                  <Field
+                    label="Confirmar nueva contraseña"
+                    value={confirmation}
+                    error={passwordErrors.confirmation}
+                    onChangeText={setConfirmation}
+                    secureTextEntry
+                    textContentType="newPassword"
+                  />
+                  <Text style={styles.passwordHint}>
+                    Mínimo 8 caracteres, con letras y números.
+                  </Text>
+                  {passwordMessage ? <Text style={styles.error}>{passwordMessage}</Text> : null}
+                  <Button
+                    label={passwordSaving ? 'Cambiando…' : 'Cambiar contraseña'}
+                    onPress={() => void savePassword()}
+                    disabled={passwordSaving}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
         </ScrollView>
       </QueryState>
       <View style={[styles.logoutContainer, { paddingBottom: insets.bottom + 12 }]}>
