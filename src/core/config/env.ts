@@ -3,12 +3,13 @@
 // valores en el resto de la app.
 
 export const ENV = {
-  API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.vetconecta.com',
-  API_TIMEOUT_MS: 10000,
-  // El backend lo desarrolla otro equipo y todavía no está disponible. Mientras
-  // tanto los repositorios de lectura se sirven de datos mock. Cuando la API
-  // esté publicada, basta con definir EXPO_PUBLIC_USE_MOCKS=false.
-  USE_MOCKS: process.env.EXPO_PUBLIC_USE_MOCKS !== 'false',
-  // Teléfono de urgencias que abre la tarjeta de emergencia del inicio.
+  // api-gateway de VETCONECTA. Es remoto y HTTPS: sirve igual en Android, iOS y web.
+  API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api-vetconecta.inf.uct.cl',
+  API_TIMEOUT_MS: 15000,
+  // Por defecto la app usa la API real. EXPO_PUBLIC_USE_MOCKS=true sirve datos de
+  // ejemplo para demos o mientras alguna ruta del backend no responde.
+  USE_MOCKS: process.env.EXPO_PUBLIC_USE_MOCKS === 'true',
+  // Teléfono de respaldo para la tarjeta de emergencia, si no se puede leer el
+  // contacto de la clínica desde la API.
   EMERGENCY_PHONE: process.env.EXPO_PUBLIC_EMERGENCY_PHONE ?? '+56912345678',
 };
