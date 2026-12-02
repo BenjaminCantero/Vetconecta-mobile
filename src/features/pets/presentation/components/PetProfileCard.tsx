@@ -1,14 +1,16 @@
-// Responsabilidad: ficha de la mascota activa en Mis Mascotas (capa PRESENTATION de pets).
-// Foto, identidad y tres datos destacados (edad, peso, próximo control) en
-// una sola franja. Tocar la identidad abre el detalle.
+// Responsabilidad: ficha de la mascota activa en Mis mascotas
+// (capa PRESENTATION de pets).
+// Foto, identidad y datos destacados.
+// Tocar la identidad abre el detalle.
 
-import { Fragment } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Chip } from '../../../../shared/components/Chip';
 import { PetAvatar } from '../../../../shared/components/PetAvatar';
+import { PetStatTiles, type PetStatTile } from '../../../../shared/components/PetStatTiles';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import {
   formatDecimalAge,
@@ -30,83 +32,124 @@ interface PetProfileCardProps {
 }
 
 export function PetProfileCard({ pet, onPress }: PetProfileCardProps) {
-  const stats = [
-    { label: 'Edad', value: formatDecimalAge(pet.birthDate) },
-    { label: 'Peso', value: formatWeight(pet.weightKg) },
-    { label: 'Próximo control', value: formatShortDate(pet.nextControlDate) },
+  const { width, fontScale } = useWindowDimensions();
+
+  const useVerticalLayout = fontScale >= 1.3 || width < 340;
+
+  const stats: PetStatTile[] = [
+    {
+      icon: 'cake-variant-outline',
+      label: 'Edad',
+      value: formatDecimalAge(pet.birthDate),
+    },
+    {
+      icon: 'scale-bathroom',
+      label: 'Peso',
+      value: formatWeight(pet.weightKg),
+    },
+    {
+      icon: 'calendar-heart',
+      label: 'Próx. control',
+      value: formatShortDate(pet.nextControlDate),
+    },
   ];
+
+  const identityLabel = [
+    pet.name,
+    SPECIES_LABEL[pet.species],
+    pet.breed,
+    formatSexAndSterilization(pet),
+    pet.microchip ? `Microchip: ${pet.microchip}` : '',
+  ]
+    .filter(Boolean)
+    .join('. ');
+
+  const identity = (
+    <>
+      <PetAvatar
+        id={pet.id}
+        name={pet.name}
+        photoUrl={pet.photoUrl}
+        species={pet.species}
+        size={104}
+      />
+
+      <View style={[styles.identity, useVerticalLayout && styles.identityVertical]}>
+        <Text style={styles.name}>{pet.name}</Text>
+
+        <View style={styles.tags}>
+          <Chip label={SPECIES_LABEL[pet.species]} variant="soft" />
+
+          <Text style={styles.breed}>{pet.breed}</Text>
+        </View>
+
+        <Text style={styles.detail}>{formatSexAndSterilization(pet)}</Text>
+
+        {pet.microchip && (
+          <View style={styles.microchip}>
+            <Ionicons name="barcode-outline" size={14} color={colors.appMuted} />
+
+            <Text style={[styles.detail, styles.microchipText]}>{pet.microchip}</Text>
+          </View>
+        )}
+      </View>
+
+      {onPress && <Ionicons name="chevron-forward" size={20} color={colors.appMuted} />}
+    </>
+  );
 
   return (
     <View style={styles.container}>
-      <Pressable
-        onPress={onPress}
-        disabled={!onPress}
-        accessibilityRole={onPress ? 'button' : undefined}
-        accessibilityLabel={onPress ? `Ver ficha de ${pet.name}` : undefined}
-        android_ripple={onPress ? { color: colors.tintPurple } : undefined}
-        style={styles.header}
-      >
-        <PetAvatar name={pet.name} photoUrl={pet.photoUrl} size={104} />
+      {onPress ? (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={identityLabel}
+          accessibilityHint={`Abre la ficha de ${pet.name}`}
+          android_ripple={{
+            color: colors.tintPurple,
+          }}
+          style={[styles.header, useVerticalLayout && styles.headerVertical]}
+        >
+          {identity}
+        </Pressable>
+      ) : (
+        <View style={[styles.header, useVerticalLayout && styles.headerVertical]}>{identity}</View>
+      )}
 
-        <View style={styles.identity}>
-          <Text style={styles.name} numberOfLines={1}>
-            {pet.name}
-          </Text>
-
-          <View style={styles.tags}>
-            <Chip label={SPECIES_LABEL[pet.species]} variant="soft" />
-            <Text style={styles.breed} numberOfLines={1}>
-              {pet.breed}
-            </Text>
-          </View>
-
-          <Text style={styles.detail}>{formatSexAndSterilization(pet)}</Text>
-
-          {pet.microchip && (
-            <View style={styles.microchip}>
-              <Ionicons name="barcode-outline" size={14} color={colors.appMuted} />
-              <Text style={styles.detail}>{pet.microchip}</Text>
-            </View>
-          )}
-        </View>
-
-        {onPress && <Ionicons name="chevron-forward" size={20} color={colors.appMuted} />}
-      </Pressable>
-
-      <View style={styles.stats}>
-        {stats.map((stat, index) => (
-          <Fragment key={stat.label}>
-            {index > 0 && <View style={styles.divider} />}
-
-            <View style={styles.stat}>
-              <Text style={styles.statLabel} numberOfLines={1}>
-                {stat.label}
-              </Text>
-              <Text style={styles.statValue} numberOfLines={1}>
-                {stat.value}
-              </Text>
-            </View>
-          </Fragment>
-        ))}
-      </View>
+      <PetStatTiles pet={pet} items={stats} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 20,
+    ...cardSurface,
+    padding: 18,
+    gap: 18,
   },
 
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
+    minHeight: 48,
+  },
+
+  headerVertical: {
+    flexDirection: 'column',
+    alignItems: 'center',
   },
 
   identity: {
     flex: 1,
+    minWidth: 0,
     gap: 4,
+  },
+
+  identityVertical: {
+    flex: 0,
+    width: '100%',
   },
 
   name: {
@@ -117,6 +160,7 @@ const styles = StyleSheet.create({
 
   tags: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginBottom: 2,
@@ -141,36 +185,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
 
-  stats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: 20,
-    backgroundColor: colors.appSurface,
-  },
-
-  divider: {
-    width: 1,
-    alignSelf: 'stretch',
-    backgroundColor: colors.appDivider,
-  },
-
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 6,
-  },
-
-  statLabel: {
-    fontFamily: fonts.medium,
-    fontSize: 12,
-    color: colors.appMuted,
-  },
-
-  statValue: {
-    fontFamily: fonts.bold,
-    fontSize: 17,
-    color: colors.appTitle,
+  microchipText: {
+    flexShrink: 1,
   },
 });

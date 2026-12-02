@@ -2,6 +2,7 @@
 // (capa SHARED). Lee y cambia la mascota de ActivePetContext; al cambiarla,
 // las pantallas que dependen de ella se recargan solas.
 // Con una sola mascota (o ninguna) no se muestra: no hay nada que elegir.
+// Va sobre el degradé de <BrandHeader>: chips translúcidos y el elegido en blanco.
 
 import {
   Pressable,
@@ -18,7 +19,7 @@ import { useActivePet } from '../context/ActivePetContext';
 import { PetAvatar } from './PetAvatar';
 
 interface ActivePetSwitcherProps {
-  // Para pantallas que además deben reaccionar al cambio (ej. actualizar params).
+  // Para pantallas que además deben reaccionar al cambio.
   onChange?: (petId: string) => void;
   style?: StyleProp<ViewStyle>;
 }
@@ -32,7 +33,7 @@ export function ActivePetSwitcher({ onChange, style }: ActivePetSwitcherProps) {
     <ScrollView
       horizontal
       style={style}
-      showsHorizontalScrollIndicator={false}
+      showsHorizontalScrollIndicator
       contentContainerStyle={styles.list}
       accessibilityRole="tablist"
     >
@@ -48,12 +49,22 @@ export function ActivePetSwitcher({ onChange, style }: ActivePetSwitcherProps) {
             }}
             accessibilityRole="tab"
             accessibilityLabel={`Ver a ${pet.name}`}
+            accessibilityHint="Cambia la mascota activa"
             accessibilityState={{ selected }}
-            android_ripple={{ color: colors.appDivider }}
+            android_ripple={{
+              color: 'rgba(255,255,255,0.3)',
+            }}
             style={[styles.chip, selected && styles.chipSelected]}
           >
-            <PetAvatar name={pet.name} photoUrl={pet.photoUrl} size={30} />
-            <Text style={[styles.name, selected && styles.nameSelected]} numberOfLines={1}>
+            <PetAvatar
+              id={pet.id}
+              name={pet.name}
+              photoUrl={pet.photoUrl}
+              species={pet.species}
+              size={30}
+            />
+
+            <Text allowFontScaling style={[styles.name, selected && styles.nameSelected]}>
               {pet.name}
             </Text>
           </Pressable>
@@ -66,34 +77,38 @@ export function ActivePetSwitcher({ onChange, style }: ActivePetSwitcherProps) {
 const styles = StyleSheet.create({
   list: {
     gap: 8,
-    paddingVertical: 2,
+    paddingVertical: 6,
+    alignItems: 'center',
   },
 
-  // Alto mínimo de 44 px para que sea fácil de tocar.
+  // Área táctil mínima de 48 dp.
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 44,
+    minHeight: 48,
+    minWidth: 48,
     paddingLeft: 7,
     paddingRight: 14,
-    borderRadius: 22,
+    paddingVertical: 8,
+    borderRadius: 24,
     borderWidth: 1.5,
-    borderColor: colors.appDivider,
-    backgroundColor: colors.appSurface,
+    borderColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     overflow: 'hidden',
   },
 
   chipSelected: {
-    borderColor: colors.appHeading,
-    backgroundColor: colors.tintPurple,
+    borderColor: colors.appSurface,
+    backgroundColor: colors.appSurface,
   },
 
   name: {
-    maxWidth: 110,
+    maxWidth: 160,
+    flexShrink: 1,
     fontFamily: fonts.medium,
     fontSize: 14,
-    color: colors.appMuted,
+    color: colors.textLight,
   },
 
   nameSelected: {

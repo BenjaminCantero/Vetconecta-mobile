@@ -8,8 +8,11 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TabParamList } from '../../../../core/navigation/TabNavigator';
 import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import { colors } from '../../../../core/theme/colors';
+import { cardSurface } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 import { ENV } from '../../../../core/config/env';
+import { BrandHeader, ScreenSheet } from '../../../../shared/components/BrandHeader';
+import { EmptyState } from '../../../../shared/components/EmptyState';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { OfflineBanner } from '../../../../shared/components/OfflineBanner';
@@ -135,226 +138,222 @@ export default function NotificationsScreen({ navigation }: Props) {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
-      <View style={styles.topBar}>
-        <View style={styles.texts}>
-          <ScreenHeader title="Avisos" />
+    <View style={styles.container}>
+      <BrandHeader>
+        <View style={styles.topBar}>
+          <View style={styles.texts}>
+            <ScreenHeader
+              title="Avisos"
+              subtitle="Citas y salud de tus mascotas, en un solo lugar."
+            />
+          </View>
+
+          {ENV.USE_MOCKS && (
+            <View style={styles.demo}>
+              <Text style={styles.demoText}>Demo</Text>
+            </View>
+          )}
         </View>
 
-        {ENV.USE_MOCKS && (
-          <View style={styles.demo}>
-            <Text style={styles.demoText}>Demo</Text>
-          </View>
+        <ActivePetSwitcher />
+      </BrandHeader>
+
+      <ScreenSheet>
+        {fromCache && !isLoading && (
+          <OfflineBanner updatedAt={updatedAt} style={styles.offlineBanner} />
         )}
-      </View>
 
-      {fromCache && !isLoading && (
-        <OfflineBanner updatedAt={updatedAt} style={styles.offlineBanner} />
-      )}
+        <QueryState
+          isLoading={isLoading}
+          error={error ? new Error('No se pudieron cargar tus avisos. Intenta nuevamente.') : null}
+          onRetry={refetch}
+        >
+          <SectionList
+            sections={sections}
+            stickySectionHeadersEnabled={false}
+            ListHeaderComponent={
+              forActivePet.length === 0 ? null : (
+                <View style={styles.header}>
+                  {ENV.USE_MOCKS && (
+                    <Text style={styles.demoDescription}>Estás viendo avisos de ejemplo.</Text>
+                  )}
 
-      <QueryState
-        isLoading={isLoading}
-        error={error ? new Error('No se pudieron cargar tus avisos. Intenta nuevamente.') : null}
-        onRetry={refetch}
-      >
-        <SectionList
-          sections={sections}
-          stickySectionHeadersEnabled={false}
-          ListHeaderComponent={
-            <View style={styles.header}>
-              <View style={styles.intro}>
-                <View style={styles.introIcon}>
-                  <Ionicons name="notifications-outline" size={28} color={colors.appHeading} />
-                </View>
-
-                <View style={styles.texts}>
-                  <Text style={styles.introTitle}>Su cuidado, al día</Text>
-                  <Text style={styles.description}>
-                    Citas y salud de tus mascotas, en un solo lugar.
-                  </Text>
-                </View>
-              </View>
-
-              <Text style={styles.demoDescription}>
-                {ENV.USE_MOCKS
-                  ? 'Estás viendo avisos de ejemplo.'
-                  : 'El centro de avisos estará disponible próximamente.'}
-              </Text>
-
-              <ActivePetSwitcher />
-
-              <SegmentedTabs
-                options={[
-                  {
-                    value: 'all',
-                    label: `Todos (${forActivePet.length})`,
-                  },
-                  {
-                    value: 'unread',
-                    label: `Sin leer (${unread.length})`,
-                  },
-                ]}
-                value={filter}
-                onChange={setFilter}
-              />
-
-              <View style={styles.toolbar}>
-                <Text style={styles.count} accessibilityLiveRegion="polite">
-                  {unread.length ? 'Por revisar' : 'Todo revisado'}
-                </Text>
-
-                <Pressable
-                  disabled={!unread.length || isSaving || isLoading}
-                  accessibilityRole="button"
-                  accessibilityState={{
-                    disabled: !unread.length || isSaving || isLoading,
-                    busy: isSaving,
-                  }}
-                  onPress={() => void markAsRead(unread.map((item) => item.id))}
-                  style={[
-                    styles.markAll,
-                    (!unread.length || isSaving || isLoading) && styles.disabled,
-                  ]}
-                >
-                  <Ionicons name="checkmark-done-outline" size={18} color={colors.appHeading} />
-
-                  <Text style={styles.link}>
-                    {isSaving ? 'Guardando…' : 'Marcar todos como leídos'}
-                  </Text>
-                </Pressable>
-              </View>
-
-              {saveError && (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {saveError}
-                </Text>
-              )}
-            </View>
-          }
-          renderSectionHeader={({ section }) => (
-            <View style={styles.sectionHeading}>
-              <Text style={styles.sectionDate}>{section.title}</Text>
-              <View style={styles.rule} />
-            </View>
-          )}
-          keyExtractor={(item) => item.id}
-          refreshing={isLoading}
-          onRefresh={refresh}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.3}
-          ListFooterComponent={
-            hasMore ? (
-              <View style={styles.paginationFooter}>
-                <Text style={styles.demoDescription}>
-                  Mostrando {visible.length} de {filtered.length} avisos
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={loadMore}
-                  style={styles.loadMoreButton}
-                >
-                  <Text style={styles.link}>Cargar más avisos</Text>
-                </Pressable>
-              </View>
-            ) : undefined
-          }
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Ionicons
-                name={filter === 'unread' ? 'checkmark-done-outline' : 'notifications-outline'}
-                size={40}
-                color={colors.appHeading}
-              />
-
-              <Text style={styles.emptyTitle}>
-                {filter === 'unread' ? 'Estás al día' : 'No hay avisos todavía'}
-              </Text>
-
-              <Text style={styles.description}>
-                {filter === 'unread'
-                  ? 'Puedes consultar los avisos leídos en Todos.'
-                  : 'Los avisos aparecerán aquí cuando estén disponibles.'}
-              </Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => void open(item)}
-              disabled={isSaving}
-              accessibilityRole="button"
-              accessibilityLabel={`${
-                item.read ? 'Leído' : 'Sin leer'
-              }. ${item.title}. ${item.body}`}
-              accessibilityHint={
-                item.target?.screen === 'appointment' ? 'Abre la cita' : 'Abre el carnet'
-              }
-              android_ripple={{ color: colors.tintPurple }}
-              style={[styles.card, !item.read && styles.unread]}
-            >
-              <View style={styles.cardHeader}>
-                <View
-                  style={[
-                    styles.icon,
-                    item.target?.screen === 'appointment' && styles.appointmentIcon,
-                  ]}
-                >
-                  <Ionicons
-                    name={
-                      item.target?.screen === 'appointment'
-                        ? 'calendar-outline'
-                        : 'document-text-outline'
-                    }
-                    size={22}
-                    color={
-                      item.target?.screen === 'appointment' ? colors.cardOrange : colors.appHeading
-                    }
+                  <SegmentedTabs
+                    options={[
+                      {
+                        value: 'all',
+                        label: `Todos (${forActivePet.length})`,
+                      },
+                      {
+                        value: 'unread',
+                        label: `Sin leer (${unread.length})`,
+                      },
+                    ]}
+                    value={filter}
+                    onChange={setFilter}
                   />
-                </View>
 
-                <View style={styles.texts}>
-                  <Text style={styles.title}>{item.title}</Text>
+                  <View style={styles.toolbar}>
+                    <Text style={styles.count} accessibilityLiveRegion="polite">
+                      {unread.length ? 'Por revisar' : 'Todo revisado'}
+                    </Text>
 
-                  <Text style={styles.date}>{elapsedLabel(item.date)}</Text>
-                </View>
+                    <Pressable
+                      disabled={!unread.length || isSaving || isLoading}
+                      accessibilityRole="button"
+                      accessibilityState={{
+                        disabled: !unread.length || isSaving || isLoading,
+                        busy: isSaving,
+                      }}
+                      onPress={() => void markAsRead(unread.map((item) => item.id))}
+                      style={[
+                        styles.markAll,
+                        (!unread.length || isSaving || isLoading) && styles.disabled,
+                      ]}
+                    >
+                      <Ionicons name="checkmark-done-outline" size={18} color={colors.appHeading} />
 
-                {!item.read && (
-                  <View style={styles.newBadge}>
-                    <View style={styles.dot} />
-                    <Text style={styles.newLabel}>Nuevo</Text>
+                      <Text style={styles.link}>
+                        {isSaving ? 'Guardando…' : 'Marcar todos como leídos'}
+                      </Text>
+                    </Pressable>
                   </View>
-                )}
+
+                  {saveError && (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {saveError}
+                    </Text>
+                  )}
+                </View>
+              )
+            }
+            renderSectionHeader={({ section }) => (
+              <View style={styles.sectionHeading}>
+                <Text style={styles.sectionDate}>{section.title}</Text>
+                <View style={styles.rule} />
               </View>
+            )}
+            keyExtractor={(item) => item.id}
+            refreshing={isLoading}
+            onRefresh={refresh}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={
+              hasMore ? (
+                <View style={styles.paginationFooter}>
+                  <Text style={styles.demoDescription}>
+                    Mostrando {visible.length} de {filtered.length} avisos
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={loadMore}
+                    style={styles.loadMoreButton}
+                  >
+                    <Text style={styles.link}>Cargar más avisos</Text>
+                  </Pressable>
+                </View>
+              ) : undefined
+            }
+            contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
+            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ListEmptyComponent={
+              filter === 'unread' && forActivePet.length > 0 ? (
+                <EmptyState
+                  illustration="noNotifications"
+                  title="Estás al día"
+                  message="Puedes consultar los avisos leídos en Todos."
+                />
+              ) : (
+                <EmptyState
+                  illustration="noNotifications"
+                  title="No hay avisos todavía"
+                  message={
+                    ENV.USE_MOCKS
+                      ? 'Aquí verás los recordatorios de citas y vacunas de tus mascotas.'
+                      : 'Pronto verás aquí los recordatorios de citas y vacunas de tus mascotas.'
+                  }
+                />
+              )
+            }
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => void open(item)}
+                disabled={isSaving}
+                accessibilityRole="button"
+                accessibilityLabel={`${
+                  item.read ? 'Leído' : 'Sin leer'
+                }. ${item.title}. ${item.body}`}
+                accessibilityHint={
+                  item.target?.screen === 'appointment' ? 'Abre la cita' : 'Abre el carnet'
+                }
+                android_ripple={{ color: colors.tintPurple }}
+                style={[styles.card, !item.read && styles.unread]}
+              >
+                <View style={styles.cardHeader}>
+                  <View
+                    style={[
+                      styles.icon,
+                      item.target?.screen === 'appointment' && styles.appointmentIcon,
+                    ]}
+                  >
+                    <Ionicons
+                      name={
+                        item.target?.screen === 'appointment'
+                          ? 'calendar-outline'
+                          : 'document-text-outline'
+                      }
+                      size={22}
+                      color={
+                        item.target?.screen === 'appointment'
+                          ? colors.cardOrange
+                          : colors.appHeading
+                      }
+                    />
+                  </View>
 
-              <Text style={styles.body}>{item.body}</Text>
+                  <View style={styles.texts}>
+                    <Text style={styles.title}>{item.title}</Text>
 
-              <Text style={styles.petName}>
-                Mascota:{' '}
-                {pets.find(
-                  (pet) =>
-                    pet.id ===
-                    (item.petId ?? (item.target?.screen === 'health' ? item.target.petId : null)),
-                )?.name ?? (item.petId ? 'Mascota registrada' : 'Aviso general')}
-              </Text>
+                    <Text style={styles.date}>{elapsedLabel(item.date)}</Text>
+                  </View>
 
-              <View style={styles.cardFooter}>
-                <Text style={styles.category}>
-                  {item.target?.screen === 'appointment' ? 'Citas' : 'Carnet de salud'}
+                  {!item.read && (
+                    <View style={styles.newBadge}>
+                      <View style={styles.dot} />
+                      <Text style={styles.newLabel}>Nuevo</Text>
+                    </View>
+                  )}
+                </View>
+
+                <Text style={styles.body}>{item.body}</Text>
+
+                <Text style={styles.petName}>
+                  Mascota:{' '}
+                  {pets.find(
+                    (pet) =>
+                      pet.id ===
+                      (item.petId ?? (item.target?.screen === 'health' ? item.target.petId : null)),
+                  )?.name ?? (item.petId ? 'Mascota registrada' : 'Aviso general')}
                 </Text>
 
-                <View style={styles.openAction}>
-                  <Text style={styles.link}>
-                    {item.target?.screen === 'appointment' ? 'Ver cita' : 'Ver carnet'}
+                <View style={styles.cardFooter}>
+                  <Text style={styles.category}>
+                    {item.target?.screen === 'appointment' ? 'Citas' : 'Carnet de salud'}
                   </Text>
 
-                  <Ionicons name="chevron-forward" size={16} color={colors.appHeading} />
+                  <View style={styles.openAction}>
+                    <Text style={styles.link}>
+                      {item.target?.screen === 'appointment' ? 'Ver cita' : 'Ver carnet'}
+                    </Text>
+
+                    <Ionicons name="chevron-forward" size={16} color={colors.appHeading} />
+                  </View>
                 </View>
-              </View>
-            </Pressable>
-          )}
-        />
-      </QueryState>
+              </Pressable>
+            )}
+          />
+        </QueryState>
+      </ScreenSheet>
     </View>
   );
 }
@@ -370,14 +369,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.appBackground,
   },
   topBar: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   demo: {
-    backgroundColor: colors.statSurface,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -385,31 +382,10 @@ const styles = StyleSheet.create({
   demoText: {
     fontFamily: fonts.semibold,
     fontSize: 12,
-    color: colors.appMuted,
+    color: colors.textLight,
   },
   header: {
     gap: 12,
-  },
-  intro: {
-    flexDirection: 'row',
-    gap: 16,
-    alignItems: 'center',
-    paddingVertical: 20,
-  },
-  introIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 22,
-    backgroundColor: colors.tintPurple,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  introTitle: {
-    fontFamily: fonts.bold,
-    fontSize: 23,
-    lineHeight: 30,
-    color: colors.appTitle,
-    marginBottom: 6,
   },
   demoDescription: {
     fontFamily: fonts.regular,
@@ -486,10 +462,9 @@ const styles = StyleSheet.create({
     height: 12,
   },
   card: {
-    backgroundColor: colors.appSurface,
+    ...cardSurface,
     borderWidth: 1,
-    borderColor: colors.appDivider,
-    borderRadius: 20,
+    borderColor: 'transparent',
     padding: 18,
     gap: 12,
     overflow: 'hidden',
@@ -581,18 +556,6 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     backgroundColor: colors.appHeading,
-  },
-  empty: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    gap: 16,
-  },
-  emptyTitle: {
-    fontFamily: fonts.bold,
-    fontSize: 22,
-    color: colors.appTitle,
   },
   error: {
     fontFamily: fonts.medium,

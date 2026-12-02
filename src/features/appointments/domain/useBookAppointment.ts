@@ -12,10 +12,13 @@ import type { Appointment } from './Appointment';
 
 export interface BookingRequest {
   petId: string;
+  // userId del veterinario en el catálogo.
   veterinarianId: string;
   specialtyId: string;
   date: string; // YYYY-MM-DD
-  hour: string; // HH:mm
+  hour: string; // HH:mm, hora de la clínica
+  // Inicio del bloque tal como lo entregó la disponibilidad (ISO con offset).
+  startTime: string;
 }
 
 export interface BookingRepository {

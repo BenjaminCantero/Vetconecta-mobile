@@ -19,6 +19,7 @@ export interface ActivePetOption {
   id: string;
   name: string;
   photoUrl: string | null;
+  species?: 'perro' | 'gato' | 'otro';
 }
 
 interface ActivePetContextValue {
@@ -76,4 +77,10 @@ export function useActivePet() {
   const ctx = useContext(ActivePetContext);
   if (!ctx) throw new Error('useActivePet debe usarse dentro de <ActivePetProvider>');
   return ctx;
+}
+
+// Igual que useActivePet, pero devuelve undefined fuera del proveedor. Lo usan
+// componentes de shared que también se dibujan fuera de la app autenticada.
+export function useOptionalActivePet() {
+  return useContext(ActivePetContext);
 }

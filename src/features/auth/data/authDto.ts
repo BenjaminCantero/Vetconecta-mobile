@@ -7,15 +7,9 @@
 // LOGIN
 // -----------------------------------------------------------------------------
 //
-// Endpoint público:
-//
-// POST /v1/auth/login
-//
-// auth-service identifica al usuario con `identifier`, que puede ser
-// correo electrónico o RUT. Mobile envía el correo en ese campo.
-//
-// La respuesta trae los datos del usuario en la raíz (no dentro de `user`) y
-// todavía no incluye refresh token ni clientId.
+// POST /v1/auth/login → 201. `identifier` acepta correo o RUT.
+// El backend no entrega refresh token: el JWT dura 15 minutos.
+// No se usa GET /v1/auth/me: hoy responde sin correo ni clientId.
 
 export interface LoginRequestDto {
   identifier: string;
@@ -26,28 +20,15 @@ export interface LoginResponseDto {
   id: string;
   email: string;
   role: 'owner' | 'vet' | 'reception' | 'admin';
+  status: string;
   accessToken: string;
-
-  // Opcional: auth-service aún no resuelve el cliente asociado.
+  // Aún no viene; el backend debería incluirlo (ver docs/API.md).
   clientId?: string;
 }
 
 // -----------------------------------------------------------------------------
-// REGISTRO DE DUEÑO
+// REGISTRO DE DUEÑO (solo mock: POST /v1/auth/register es un stub)
 // -----------------------------------------------------------------------------
-//
-// Endpoint público:
-//
-// POST /v1/auth/register
-//
-// RUT, nombres, apellidos y teléfono pertenecen finalmente al dominio
-// clients-pets-service.
-//
-// Mobile no llama directamente a ambos microservicios.
-// auth-service coordina internamente la creación del perfil.
-//
-// Pendiente: el backend todavía acepta solo email/password y responde con un
-// ejemplo, sin crear la cuenta ni el perfil del cliente.
 
 export interface RegisterRequestDto {
   nombres: string;
@@ -58,29 +39,20 @@ export interface RegisterRequestDto {
   password: string;
 }
 
-export interface RegisterResponseDto {
-  id: string;
-  email: string;
-  message?: string;
-}
-
 // -----------------------------------------------------------------------------
-// RECUPERACIÓN DE CONTRASEÑA
+// RECUPERACIÓN DE CONTRASEÑA (solo mock: sin endpoint)
 // -----------------------------------------------------------------------------
-//
-// Endpoint público:
-//
-// POST /v1/auth/password-reset
-//
-// Mobile solicita la recuperación únicamente a auth-service.
-// El envío del correo se coordina internamente con notifications-service.
-//
-// Pendiente: el endpoint aún no está implementado en el backend.
 
 export interface PasswordResetRequestDto {
   email: string;
 }
 
-export interface PasswordResetResponseDto {
-  message: string;
+// -----------------------------------------------------------------------------
+// CREAR CONTRASEÑA CON CÓDIGO (solo mock: sin endpoint)
+// -----------------------------------------------------------------------------
+
+export interface SetPasswordRequestDto {
+  email: string;
+  code: string;
+  password: string;
 }

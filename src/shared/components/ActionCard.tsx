@@ -1,30 +1,25 @@
 // Responsabilidad: tarjeta de acción con ícono, título y detalle (capa SHARED).
 //
 // Tres tonos:
-//  - solid: fondo con el color de la maqueta.
-//  - soft:  fondo teñido con el color y el ícono en sólido (panel de Mis
-//           Mascotas): conserva el color de cada sección sin saturar.
-//  - quiet: superficie blanca con el color solo en el ícono, para accesos que
-//           no deben competir con el elemento principal de la pantalla.
-// `value` muestra un dato grande (ej. cantidad de vacunas) sobre el título.
-// La acción se anuncia como hint de accesibilidad; visualmente la tarjeta
-// entera es el botón y el chevron indica que navega.
-
-// Nota: el estilo de Pressable se pasa como arreglo, nunca como función. Con
-// el jsxImportSource de NativeWind, un `style` en forma de función se pierde y
-// el componente queda sin fondo. El realce al tocar usa android_ripple.
+// - solid: fondo con el color de la maqueta.
+// - soft: fondo teñido con el color e ícono en sólido.
+// - quiet: superficie blanca con el color en el ícono.
+//
+// Todas llevan la sombra común y el ícono grande y transparente de fondo.
+// La tarjeta completa funciona como botón.
+// El realce al tocar utiliza android_ripple.
 
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from '../../core/theme/colors';
+import { cardShadow, radii } from '../../core/theme/surfaces';
 import { fonts } from '../../core/theme/typography';
 
 interface ActionCardProps {
   title: string;
   subtitle: string;
-  // Qué pasa al tocar, para lectores de pantalla (ej. "Abre el carnet").
   actionLabel: string;
   color: string;
   icon: ComponentProps<typeof Ionicons>['name'];
@@ -48,37 +43,62 @@ export function ActionCard({
   const solid = tone === 'solid';
   const palette = TONES[tone](color);
 
+  const accessibleLabel = [title, value, subtitle].filter(Boolean).join('. ');
+
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibleLabel}
       accessibilityHint={actionLabel}
-      android_ripple={{ color: solid ? 'rgba(255,255,255,0.18)' : `${color}33` }}
-      style={[
-        styles.card,
-        { backgroundColor: palette.background },
-        solid && styles.cardSolid,
-        style,
-      ]}
+      android_ripple={{
+        color: solid ? 'rgba(255,255,255,0.18)' : `${color}33`,
+      }}
+      style={[styles.card, { backgroundColor: palette.background }, style]}
     >
+      {/* Ícono grande de fondo: decorativo. */}
+      <View
+        style={styles.watermark}
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Ionicons name={icon} size={92} color={palette.watermark} />
+      </View>
+
       <View style={styles.topRow}>
         <View style={[styles.iconCircle, { backgroundColor: palette.iconBackground }]}>
           <Ionicons name={icon} size={19} color={palette.icon} />
         </View>
 
-        <Ionicons name="chevron-forward" size={18} color={palette.secondary} />
+        <View style={[styles.chevron, { backgroundColor: palette.chevronBackground }]}>
+          <Ionicons name="chevron-forward" size={16} color={palette.chevron} />
+        </View>
       </View>
 
       <View>
         {value !== undefined && (
           <Text style={[styles.value, { color: palette.primary }]}>{value}</Text>
         )}
+
         <Text style={[styles.title, { color: palette.primary }]}>{title}</Text>
+
         <Text style={[styles.subtitle, { color: palette.secondary }]}>{subtitle}</Text>
       </View>
     </Pressable>
   );
+}
+
+// Mezcla un color #RRGGBB con blanco. Da el mismo tono que un color
+// semitransparente sobre blanco, pero opaco: en Android la sombra (elevation)
+// se ve a través de un fondo semitransparente.
+function tintOf(hex: string, amount: number): string {
+  const value = Number.parseInt(hex.slice(1, 7), 16);
+  const mix = (channel: number) => Math.round(channel * amount + 255 * (1 - amount));
+  const r = mix((value >> 16) & 255);
+  const g = mix((value >> 8) & 255);
+  const b = mix(value & 255);
+
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
 interface TonePalette {
@@ -87,53 +107,72 @@ interface TonePalette {
   icon: string;
   primary: string;
   secondary: string;
+  watermark: string;
+  chevronBackground: string;
+  chevron: string;
 }
 
-// El texto sobre fondos claros va en tinta: los colores de la maqueta no
-// alcanzan contraste suficiente para texto chico sobre su propio tinte.
 const TONES: Record<NonNullable<ActionCardProps['tone']>, (color: string) => TonePalette> = {
   solid: (color) => ({
     background: color,
     iconBackground: 'rgba(255,255,255,0.24)',
     icon: colors.textLight,
     primary: colors.textLight,
-    secondary: 'rgba(255,255,255,0.9)',
+    secondary: colors.textLight,
+    watermark: 'rgba(255,255,255,0.16)',
+    chevronBackground: 'rgba(255,255,255,0.22)',
+    chevron: colors.textLight,
   }),
+
   soft: (color) => ({
-    background: `${color}24`,
+    background: tintOf(color, 0.14),
     iconBackground: color,
     icon: colors.textLight,
     primary: colors.appTitle,
     secondary: colors.appMuted,
+    watermark: `${color}1A`,
+    chevronBackground: colors.appSurface,
+    chevron: color,
   }),
+
   quiet: (color) => ({
     background: colors.appSurface,
     iconBackground: `${color}1F`,
     icon: color,
     primary: colors.appTitle,
     secondary: colors.appMuted,
+    watermark: `${color}12`,
+    chevronBackground: `${color}1F`,
+    chevron: color,
   }),
 };
 
 const styles = StyleSheet.create({
   card: {
     flex: 1,
+    minWidth: 48,
     minHeight: 128,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.appDivider,
+    borderRadius: radii.card,
     padding: 16,
     gap: 14,
     justifyContent: 'space-between',
     overflow: 'hidden',
+    ...cardShadow,
   },
 
-  cardSolid: {
-    shadowColor: '#3B1E57',
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
+  watermark: {
+    position: 'absolute',
+    right: -14,
+    bottom: -16,
+    transform: [{ rotate: '-12deg' }],
+  },
+
+  chevron: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   topRow: {

@@ -1,53 +1,77 @@
 // Responsabilidad: cliente Axios base (capa CORE / infraestructura).
-// Único punto de la app que crea una instancia de Axios. Los repositorios
+// Único punto de la app que crea la instancia de Axios para la API. Los repositorios
 // de cada feature (capa data) importan `httpClient`, nunca Axios directo.
 //
-// Interceptores JWT (B1):
+// Interceptores JWT (B1, I3):
 //  - request:  adjunta el access token en cada llamada saliente.
-//  - response: ante un 401 (token inválido o expirado) limpia la sesión local,
-//              para que la app no siga mandando un token muerto, y avisa vía
-//              sessionEvents para que auth vuelva al flujo de login.
-//
-// Diferido (bloqueado por backend): la renovación silenciosa con refresh token
-// requiere POST /auth/refresh (aun no se expone)
+//  - response: ante un 401 de una petición que llevaba token, la sesión venció. El
+//              backend no ofrece refresh token, así que se limpia la sesión y se avisa
+//              vía sessionEvents para volver al login.
 
-import { create } from 'axios';
+import { create, isAxiosError, type InternalAxiosRequestConfig } from 'axios';
 
 import { ENV } from '../config/env';
 import { secureStorage } from '../storage/secureStorage';
 import { clearSessionData } from '../storage/sessionStorage';
-import { ENDPOINTS } from './endpoints';
 import { notifySessionExpired } from './sessionEvents';
+
+const BEARER_PREFIX = 'Bearer ';
 
 export const httpClient = create({
   baseURL: ENV.API_BASE_URL,
   timeout: ENV.API_TIMEOUT_MS,
 });
 
+function getSentToken(config: InternalAxiosRequestConfig | undefined): string | null {
+  const header = config?.headers?.Authorization;
+
+  if (typeof header !== 'string' || !header.startsWith(BEARER_PREFIX)) {
+    return null;
+  }
+
+  return header.slice(BEARER_PREFIX.length);
+}
+
+// Varios 401 simultáneos comparten un único cierre de sesión.
+let ending: Promise<void> | null = null;
+
+function endSessionOnce(): Promise<void> {
+  if (!ending) {
+    ending = clearSessionData()
+      .then(() => notifySessionExpired())
+      .finally(() => {
+        ending = null;
+      });
+  }
+
+  return ending;
+}
+
 // Request: adjunta el token JWT en cada petición saliente
 httpClient.interceptors.request.use(async (config) => {
   const token = await secureStorage.getAccessToken();
 
   if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+    config.headers.Authorization = `${BEARER_PREFIX}${token}`;
   }
 
   return config;
 });
 
-// Response: reacciona a un token invalido/expirado
+// Response: un 401 con token enviado significa sesión vencida
 httpClient.interceptors.response.use(
   (response) => response,
-  async (error) => {
-    // 401 = Token invalido o expirado, sesion cerrada
-    // 403 = autenticado pero sin permiso
-    // El contrato de cambio de contraseña usa 401 también cuando la contraseña
-    // actual no coincide. En ese caso el repositorio debe mostrar el error de
-    // campo y conservar la sesión del dueño.
-    const isPasswordValidation = error.config?.url === ENDPOINTS.CLIENTS.PASSWORD;
-    if (error.response?.status === 401 && !isPasswordValidation) {
-      await clearSessionData();
-      notifySessionExpired();
+  async (error: unknown) => {
+    if (!isAxiosError(error) || error.response?.status !== 401) {
+      return Promise.reject(error);
+    }
+
+    // Sin token (p. ej. login con contraseña incorrecta) no hay sesión que cerrar.
+    const sentToken = getSentToken(error.config);
+
+    // Si el token ya cambió (otro login o logout en curso), este 401 es de una sesión anterior.
+    if (sentToken && sentToken === (await secureStorage.getAccessToken())) {
+      await endSessionOnce();
     }
 
     return Promise.reject(error);

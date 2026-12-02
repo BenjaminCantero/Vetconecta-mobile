@@ -1,18 +1,19 @@
 // Responsabilidad: tarjeta destacada de la próxima cita (feature home).
-// Es el elemento principal del inicio: la fecha se dibuja como hoja de
+// Es el elemento principal del inicio y lleva el degradé de marca: la fecha se dibuja como hoja de
 // calendario para que se lea de un vistazo cuándo es la cita.
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { DateLeaf } from '../../../../shared/components/DateLeaf';
 import { dateLeafParts, formatDaysUntil } from '../../../../shared/utils/formatDate';
 import { colors } from '../../../../core/theme/colors';
+import { cardShadow, radii } from '../../../../core/theme/surfaces';
 import { fonts } from '../../../../core/theme/typography';
 
 interface HeroAppointmentCardProps {
-  date: string; // ISO 8601
+  date: string;
   petName: string;
   reason: string;
   veterinarian: string;
@@ -27,10 +28,13 @@ export function HeroAppointmentCard({
   onPress,
 }: HeroAppointmentCardProps) {
   const { time } = dateLeafParts(date);
+  const { width, fontScale } = useWindowDimensions();
+
+  const useVerticalLayout = fontScale >= 1.3 || width < 340;
 
   return (
     <LinearGradient
-      colors={[colors.cardPinkStart, colors.cardPinkEnd]}
+      colors={[colors.gradientStart, colors.gradientEnd]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.card}
@@ -44,20 +48,19 @@ export function HeroAppointmentCard({
         importantForAccessibility="no"
       />
 
-      <View style={styles.body}>
-        <DateLeaf isoDate={date} accent={colors.cardPinkEnd} size="large" />
+      <View style={[styles.body, useVerticalLayout && styles.bodyVertical]}>
+        <DateLeaf isoDate={date} accent={colors.gradientEnd} size="large" />
 
-        <View style={styles.texts}>
-          <Text style={styles.reason} numberOfLines={2}>
-            {reason}
-          </Text>
+        <View style={[styles.texts, useVerticalLayout && styles.textsVertical]}>
+          <Text style={styles.reason}>{reason}</Text>
+
           <Text style={styles.petName}>Próxima cita de {petName}</Text>
-          <Text style={styles.detail} numberOfLines={1}>
-            {veterinarian}
-          </Text>
+
+          <Text style={styles.detail}>{veterinarian}</Text>
 
           <View style={styles.timeRow}>
             <Ionicons name="time-outline" size={15} color={colors.textLight} />
+
             <Text style={styles.time}>
               {time} h, {formatDaysUntil(date)}
             </Text>
@@ -68,7 +71,8 @@ export function HeroAppointmentCard({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        android_ripple={{ color: 'rgba(238,135,174,0.2)' }}
+        accessibilityLabel={`Ver cita de ${petName}`}
+        android_ripple={{ color: colors.tintPurple }}
         style={styles.button}
       >
         <Text style={styles.buttonLabel}>Ver cita</Text>
@@ -79,14 +83,10 @@ export function HeroAppointmentCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 28,
+    borderRadius: radii.card,
     padding: 20,
     overflow: 'hidden',
-    shadowColor: '#B04A76',
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
+    ...cardShadow,
   },
 
   watermark: {
@@ -109,9 +109,20 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
 
+  bodyVertical: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
+
   texts: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
+  },
+
+  textsVertical: {
+    flex: 0,
+    width: '100%',
   },
 
   reason: {
@@ -144,7 +155,7 @@ const styles = StyleSheet.create({
   button: {
     alignSelf: 'flex-start',
     marginTop: 18,
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 22,
     borderRadius: 999,
@@ -154,6 +165,6 @@ const styles = StyleSheet.create({
   buttonLabel: {
     fontFamily: fonts.bold,
     fontSize: 14,
-    color: colors.cardPinkEnd,
+    color: colors.appHeading,
   },
 });

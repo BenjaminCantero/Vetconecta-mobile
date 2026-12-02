@@ -15,6 +15,7 @@ import { NavigationContainer } from '@react-navigation/native';
 
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { linking } from './src/core/navigation/linking';
 import { RootNavigator } from './src/core/navigation/RootNavigator';
 
 import { ActivePetProvider } from './src/shared/context/ActivePetContext';
@@ -46,7 +47,7 @@ export default function App() {
     <SafeAreaProvider>
       <AuthProvider>
         <ActivePetProvider>
-          <NavigationContainer>
+          <NavigationContainer linking={linking}>
             <RootNavigator />
 
             <StatusBar style="auto" />

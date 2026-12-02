@@ -4,24 +4,14 @@
 // Una sola fila: tiene que estar siempre a mano, pero sin ocupar la pantalla
 // cuando no hay una urgencia.
 
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { ENV } from '../../core/config/env';
 import { colors } from '../../core/theme/colors';
 import { fonts } from '../../core/theme/typography';
+import { callClinic } from '../utils/callClinic';
 
 export function EmergencyCard() {
-  const handleCall = async () => {
-    const url = `tel:${ENV.EMERGENCY_PHONE}`;
-
-    try {
-      await Linking.openURL(url);
-    } catch {
-      Alert.alert('No se pudo llamar', `Marca directamente el ${ENV.EMERGENCY_PHONE}.`);
-    }
-  };
-
   return (
     <View style={styles.card}>
       <View style={styles.icon}>
@@ -34,7 +24,7 @@ export function EmergencyCard() {
       </View>
 
       <Pressable
-        onPress={handleCall}
+        onPress={callClinic}
         accessibilityRole="button"
         accessibilityLabel="Llamar a urgencias de la clínica"
         android_ripple={{ color: 'rgba(205,58,42,0.2)' }}

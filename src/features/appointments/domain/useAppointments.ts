@@ -3,6 +3,7 @@
 //
 // Expone citas, carga, errores, actualización y estado offline.
 // No conoce Axios ni AsyncStorage.
+// H3: permite actualizar una cita después de calificarla.
 
 import { useCallback, useEffect, useState } from 'react';
 
@@ -13,6 +14,8 @@ export interface AppointmentsSnapshot {
   appointments: Appointment[];
   isOffline: boolean;
   updatedAt: string | null;
+  // Aviso a mostrar cuando el backend no entrega las citas (ver data).
+  notice?: string;
 }
 
 export interface AppointmentsRepository {
@@ -27,6 +30,7 @@ export function useAppointments(appointmentsRepository: AppointmentsRepository) 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [reloadIndex, setReloadIndex] = useState(0);
 
@@ -47,6 +51,7 @@ export function useAppointments(appointmentsRepository: AppointmentsRepository) 
           setAppointments(snapshot.appointments);
           setIsOffline(snapshot.isOffline);
           setUpdatedAt(snapshot.updatedAt);
+          setNotice(snapshot.notice ?? null);
         }
       } catch (err) {
         if (!cancelled) {
@@ -72,6 +77,16 @@ export function useAppointments(appointmentsRepository: AppointmentsRepository) 
     setIsRefreshing(true);
     setReloadIndex((index) => index + 1);
   }, []);
+
+  // H3: actualiza únicamente la cita que fue calificada.
+  const updateAppointment = useCallback((updatedAppointment: Appointment) => {
+    setAppointments((currentAppointments) =>
+      currentAppointments.map((appointment) =>
+        appointment.id === updatedAppointment.id ? updatedAppointment : appointment,
+      ),
+    );
+  }, []);
+
   useRefetchOnReconnect(refetch);
 
   return {
@@ -80,7 +95,9 @@ export function useAppointments(appointmentsRepository: AppointmentsRepository) 
     isRefreshing,
     isOffline,
     updatedAt,
+    notice,
     error,
     refetch,
+    updateAppointment,
   };
 }

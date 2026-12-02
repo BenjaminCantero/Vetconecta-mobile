@@ -7,6 +7,7 @@
 // - login
 // - registro
 // - recuperación de contraseña
+// - creación de contraseña con código del correo
 // - logout
 //
 // No conoce Axios, fetch, endpoints ni AsyncStorage.
@@ -46,6 +47,16 @@ export interface PasswordResetData {
 }
 
 // -----------------------------------------------------------------------------
+// CREAR CONTRASEÑA CON CÓDIGO DEL CORREO
+// -----------------------------------------------------------------------------
+
+export interface SetPasswordData {
+  email: string;
+  code: string;
+  password: string;
+}
+
+// -----------------------------------------------------------------------------
 // CONTRATO DEL REPOSITORIO
 // -----------------------------------------------------------------------------
 
@@ -53,13 +64,15 @@ export interface AuthRepository {
   login: (credentials: Credentials) => Promise<{
     user: User;
     accessToken: string;
-    // El backend todavía no emite refresh token.
-    refreshToken?: string;
   }>;
 
   register: (data: RegisterData) => Promise<void>;
 
   requestPasswordReset: (data: PasswordResetData) => Promise<void>;
+
+  // Crea la contraseña con el código del correo. No inicia sesión: después
+  // el dueño entra por el login de siempre.
+  setPassword: (data: SetPasswordData) => Promise<void>;
 
   getStoredUser: () => Promise<User | null>;
 
@@ -77,8 +90,12 @@ export interface AuthRepository {
 export function useAuth(authRepository: AuthRepository) {
   const [user, setUser] = useState<User | null>(null);
 
+  // Solo la recuperación de la sesión guardada: RootNavigator no dibuja nada
+  // mientras es true. Las acciones (login, registro...) usan isSubmitting para
+  // no desmontar la pantalla y poder mostrar su error.
   const [isLoading, setIsLoading] = useState(true);
-  const [isInitializing, setIsInitializing] = useState(true);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // ---------------------------------------------------------------------------
   // RECUPERAR SESIÓN GUARDADA
@@ -97,7 +114,6 @@ export function useAuth(authRepository: AuthRepository) {
       .finally(() => {
         if (!cancelled) {
           setIsLoading(false);
-          setIsInitializing(false);
         }
       });
 
@@ -121,7 +137,7 @@ export function useAuth(authRepository: AuthRepository) {
 
   const login = useCallback(
     async (credentials: Credentials) => {
-      setIsLoading(true);
+      setIsSubmitting(true);
 
       try {
         const { user: loggedUser } = await authRepository.login(credentials);
@@ -130,7 +146,7 @@ export function useAuth(authRepository: AuthRepository) {
 
         return loggedUser;
       } finally {
-        setIsLoading(false);
+        setIsSubmitting(false);
       }
     },
     [authRepository],
@@ -142,12 +158,12 @@ export function useAuth(authRepository: AuthRepository) {
 
   const register = useCallback(
     async (data: RegisterData) => {
-      setIsLoading(true);
+      setIsSubmitting(true);
 
       try {
         await authRepository.register(data);
       } finally {
-        setIsLoading(false);
+        setIsSubmitting(false);
       }
     },
     [authRepository],
@@ -159,14 +175,26 @@ export function useAuth(authRepository: AuthRepository) {
 
   const requestPasswordReset = useCallback(
     async (data: PasswordResetData) => {
-      setIsLoading(true);
+      setIsSubmitting(true);
 
       try {
         await authRepository.requestPasswordReset(data);
       } finally {
-        setIsLoading(false);
+        setIsSubmitting(false);
       }
     },
+    [authRepository],
+  );
+
+  // ---------------------------------------------------------------------------
+  // CREAR CONTRASEÑA
+  // ---------------------------------------------------------------------------
+  //
+  // No usa isLoading: RootNavigator deja de renderizar mientras isLoading es
+  // true y se perdería la pantalla. La pantalla maneja su propio estado de carga.
+
+  const setPassword = useCallback(
+    (data: SetPasswordData) => authRepository.setPassword(data),
     [authRepository],
   );
 
@@ -191,7 +219,7 @@ export function useAuth(authRepository: AuthRepository) {
 
     isLoading,
 
-    isInitializing,
+    isSubmitting,
 
     isAuthenticated: !!user,
 
@@ -200,6 +228,8 @@ export function useAuth(authRepository: AuthRepository) {
     register,
 
     requestPasswordReset,
+
+    setPassword,
 
     logout,
   };

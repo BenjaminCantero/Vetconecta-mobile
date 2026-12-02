@@ -1,24 +1,26 @@
-// Responsabilidad: manejo unificado de los estados de una lectura GET
-// (capa SHARED / presentation). Centraliza los tres estados que toda pantalla
-// que consume datos debe cubrir: cargando, error y vacío. Si hay datos, muestra
-// su contenido (children). Así ninguna pantalla reimplementa estos estados a
-// mano y todas muestran el MISMO mensaje de error (el que arma core/api/httpError).
+// Responsabilidad: manejo unificado de los estados de una lectura GET.
+// Centraliza los estados de carga, error y vacío. Sin conexión muestra
+// OfflineScreen; con otro error o sin datos, un EmptyState ilustrado.
 
 import type { ReactNode } from 'react';
-import { Text, View, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { colors } from '../../core/theme/colors';
-import { fonts } from '../../core/theme/typography';
-import { Button } from './Button';
+import { isNetworkError } from '../utils/isNetworkError';
+import { EmptyState } from './EmptyState';
+import type { IllustrationKind } from './Illustration';
 import { Loader } from './Loader';
+import { OfflineScreen } from './OfflineScreen';
 
 interface QueryStateProps {
   isLoading: boolean;
   error: Error | null;
-  // La pantalla decide qué significa "vacío" (lista sin elementos, dato nulo…).
   isEmpty?: boolean;
   emptyMessage?: string;
-  // Si se pasa, el estado de error muestra un botón "Reintentar".
+  emptySuggestion?: string;
+  emptyIllustration?: IllustrationKind;
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
   onRetry?: () => void;
   children: ReactNode;
 }
@@ -27,11 +29,14 @@ export function QueryState({
   isLoading,
   error,
   isEmpty = false,
-  emptyMessage = 'No hay nada que mostrar.',
+  emptyMessage = 'No hay información disponible.',
+  emptySuggestion,
+  emptyIllustration = 'noRecords',
+  emptyActionLabel,
+  onEmptyAction,
   onRetry,
   children,
 }: QueryStateProps) {
-  // Orden de prioridad: primero cargando, luego error, luego vacío, luego datos.
   if (isLoading) {
     return <Loader />;
   }
@@ -39,8 +44,18 @@ export function QueryState({
   if (error) {
     return (
       <View style={styles.center}>
-        <Text style={styles.error}>{error.message}</Text>
-        {onRetry ? <Button label="Reintentar" onPress={onRetry} style={styles.retry} /> : null}
+        {isNetworkError(error) ? (
+          <OfflineScreen onRetry={onRetry} />
+        ) : (
+          <EmptyState
+            illustration="error"
+            title="Algo no salió bien"
+            message={error.message || 'No pudimos cargar la información. Inténtalo nuevamente.'}
+            actionLabel={onRetry ? 'Reintentar' : undefined}
+            onAction={onRetry}
+            isAlert
+          />
+        )}
       </View>
     );
   }
@@ -48,7 +63,13 @@ export function QueryState({
   if (isEmpty) {
     return (
       <View style={styles.center}>
-        <Text style={styles.empty}>{emptyMessage}</Text>
+        <EmptyState
+          illustration={emptyIllustration}
+          title={emptyMessage}
+          message={emptySuggestion}
+          actionLabel={emptyActionLabel}
+          onAction={onEmptyAction}
+        />
       </View>
     );
   }
@@ -59,25 +80,7 @@ export function QueryState({
 const styles = StyleSheet.create({
   center: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
     backgroundColor: colors.appBackground,
   },
-  error: {
-    fontFamily: fonts.semibold,
-    fontSize: 15,
-    lineHeight: 21,
-    color: colors.danger,
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  empty: {
-    fontFamily: fonts.medium,
-    fontSize: 15,
-    lineHeight: 21,
-    color: colors.appMuted,
-    textAlign: 'center',
-  },
-  retry: { marginTop: 8 },
 });

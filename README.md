@@ -21,43 +21,23 @@ npm install
 
 ## Variables de entorno
 
-El backend lo desarrolla otro equipo. Mientras no esté disponible, la app funciona con **datos mock** y no necesita configuración.
+La app usa por defecto la API real: el api-gateway de VETCONECTA en `https://api-vetconecta.inf.uct.cl` (Swagger en `/docs`). No necesita configuración.
 
-Para conectarse a la API real, crear un archivo `.env.local` en la raíz (ya está ignorado por git):
+Para demos sin backend, o mientras alguna ruta falle, se pueden activar los **datos mock** en un archivo `.env.local` en la raíz (ya está ignorado por git):
 
 ```bash
-EXPO_PUBLIC_USE_MOCKS=false
-EXPO_PUBLIC_API_BASE_URL=https://url-del-backend
+EXPO_PUBLIC_USE_MOCKS=true
 ```
 
-| Variable | Por defecto | Uso |
-|---|---|
-| `EXPO_PUBLIC_USE_MOCKS` | activo | `false` para usar la API real en vez de los mocks |
-| `EXPO_PUBLIC_AUTH_USE_MOCKS` | hereda `EXPO_PUBLIC_USE_MOCKS` | `false` para conectar el login independientemente de los demás módulos |
-| `EXPO_PUBLIC_API_BASE_URL` | `https://api.vetconecta.com` | URL base del backend |
+| Variable                      | Por defecto                         | Uso                                                                |
+| ----------------------------- | ----------------------------------- | ------------------------------------------------------------------ |
+| `EXPO_PUBLIC_USE_MOCKS`       | `false`                             | `true` para usar datos mock en vez de la API                       |
+| `EXPO_PUBLIC_API_BASE_URL`    | `https://api-vetconecta.inf.uct.cl` | URL base del api-gateway                                           |
+| `EXPO_PUBLIC_EMERGENCY_PHONE` | `+56912345678`                      | Teléfono de respaldo si no se puede leer el contacto de la clínica |
+
+Qué funciona contra la API, qué está oculto y qué falta en el backend: [docs/API.md](docs/API.md).
 
 Después de cambiar estas variables hay que reiniciar el servidor con `npx expo start --clear`.
-
-### Conectar el login con el backend local
-
-Actualmente **solo el login** está adaptado al backend. Registro y recuperación de contraseña siguen simulados porque sus endpoints todavía no están implementados en el backend. Para probar el login real manteniendo mascotas, citas y perfil con datos simulados, configura los interruptores por separado:
-
-La URL base debe apuntar al **api-gateway** (puerto `3000`), no directamente a auth-service. El prefijo `/v1` ya está incluido en `ENDPOINTS.AUTH.LOGIN`.
-
-```bash
-# .env.local
-EXPO_PUBLIC_USE_MOCKS=true
-EXPO_PUBLIC_AUTH_USE_MOCKS=false
-EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:3000
-```
-
-| Dónde corre la app | URL base |
-|---|---|
-| Emulador Android | `http://10.0.2.2:3000` |
-| Simulador iOS | `http://localhost:3000` |
-| Dispositivo físico | `http://IP-LAN-DE-TU-PC:3000` |
-
-Antes de probar, levanta en el backend el `api-gateway` y `auth-service`, y usa un usuario que ya exista en la base de datos. Ambos servicios deben compartir el mismo `JWT_SECRET`. El login envía `{ identifier, password }` y espera `{ id, email, role, accessToken }`.
 
 ## Iniciar el proyecto
 
@@ -94,16 +74,16 @@ Solo funciona si la versión de Expo Go instalada en el teléfono soporta el SDK
 
 ## Scripts
 
-| Comando | Qué hace |
-|---|---|
-| `npm start` | Servidor de desarrollo (Metro) |
-| `npm run android` | Compila e instala la app en Android |
-| `npm run ios` | Compila e instala la app en iOS (macOS) |
-| `npm run lint` | ESLint, incluidas las reglas de frontera entre dominios |
-| `npm run format` | Formatea el código con Prettier |
-| `npm run format:check` | Comprueba el formato sin modificar archivos |
-| `npm run typecheck` | Verifica tipos de TypeScript |
-| `npm test -- --ci --runInBand` | Ejecuta los tests como lo hace CI |
+| Comando                        | Qué hace                                                |
+| ------------------------------ | ------------------------------------------------------- |
+| `npm start`                    | Servidor de desarrollo (Metro)                          |
+| `npm run android`              | Compila e instala la app en Android                     |
+| `npm run ios`                  | Compila e instala la app en iOS (macOS)                 |
+| `npm run lint`                 | ESLint, incluidas las reglas de frontera entre dominios |
+| `npm run format`               | Formatea el código con Prettier                         |
+| `npm run format:check`         | Comprueba el formato sin modificar archivos             |
+| `npm run typecheck`            | Verifica tipos de TypeScript                            |
+| `npm test -- --ci --runInBand` | Ejecuta los tests como lo hace CI                       |
 
 `npm run web` existe en `package.json`, pero la web no está configurada (faltan `react-dom` y `react-native-web`).
 
@@ -122,6 +102,34 @@ GitHub Actions automatiza las comprobaciones y los builds de Expo:
 4. En GitHub, proteger `Develop` y `main`: exigir el check **Lint, tipos y tests** antes del merge y bloquear pushes directos a `main`.
 
 Los builds terminados y sus enlaces de instalación se consultan en el dashboard de Expo. La subida a Google Play o App Store queda separada y debe hacerse tras aprobar un build de producción, usando `eas submit`; así no se publica una versión por cada merge.
+
+## Sesión y manejo de errores HTTP
+
+Todo pasa por `src/core/api`: los repositorios no manejan tokens ni códigos de estado.
+
+- **401 de una petición con token:** el backend no tiene refresh token y el JWT dura 15 minutos. `httpClient` borra la sesión local (tokens, usuario y caché) y la app vuelve al login. Si llegan varios 401 a la vez, la sesión se cierra una sola vez.
+- **401 sin token** (por ejemplo, login con contraseña incorrecta): no cierra nada; lo maneja el repositorio.
+- **403:** el dueño tiene sesión, pero no permiso. No cierra la sesión ni dice "tu sesión expiró".
+- **`toHttpError`** devuelve un `HttpError` con `kind` (`network`, `timeout`, `unauthorized`, `forbidden`, `notFound`, `conflict`, `unprocessableEntity`, `server`, `unknown`) e `isRetryable`, para que la pantalla pueda ofrecer "Reintentar" solo cuando tiene sentido.
+
+**Pendiente en el backend:** refresh token o un JWT más largo (ver [docs/API.md](docs/API.md)).
+
+## Crear contraseña con el código del correo
+
+Cuando la clínica registra a un dueño, el backend le envía un correo con un **código de 6 dígitos** y un enlace que abre la app:
+
+```
+vetconecta://crear-contrasena?email=dueno%40correo.cl
+```
+
+El enlace abre la pantalla **Crea tu contraseña** (`CreatePasswordScreen`) con el correo ya escrito. El dueño escribe el código, elige su contraseña y vuelve al **login de siempre** con el correo precargado. La app no inicia sesión sola. La configuración del enlace está en `src/core/navigation/linking.ts`.
+
+- **Probar en el emulador Android:** `adb shell am start -a android.intent.action.VIEW -d "vetconecta://crear-contrasena?email=dueno%40correo.cl"`.
+- **Con datos mock** (`EXPO_PUBLIC_USE_MOCKS=true`; contra la API real esta pantalla responde que la función no está disponible): `123456` es un código válido y `000000` uno vencido. Cualquier otro código es incorrecto.
+- **El esquema `vetconecta://` es nativo:** después de cambiarlo hay que recompilar la app (`npx expo prebuild` y `npm run android`). Con Expo Go el enlace es `exp://<ip>:8081/--/crear-contrasena?...`.
+- **Gmail y otros clientes de correo pueden no abrir enlaces `vetconecta://`.** Lo recomendado es que el correo apunte a una página `https://` que redirija a la app, o configurar App Links / Universal Links en ese dominio. La app ya acepta el prefijo `https://app.vetconecta.com`, pero falta publicar `assetlinks.json` y `apple-app-site-association`.
+
+**Pendiente en el backend:** ningún microservicio implementa todavía este flujo, así que con la API real la pantalla está deshabilitada. La propuesta de contrato es `POST /v1/auth/set-password` (ruta pública en el api-gateway) con `{ email, code, password }`, que responde `204`. Los errores que espera son: `400`/`422` para un código incorrecto, `410` para un código vencido y `409` si la cuenta ya tiene contraseña. El backend también tiene que generar el código, enviarlo por correo (notifications-service) y darle una fecha de vencimiento.
 
 ## Problemas comunes
 
@@ -195,7 +203,7 @@ La app recibe recordatorios de citas y controles con [`expo-notifications`](http
 ### Configuración (una vez por integrante)
 
 1. Pedir a Web H1 acceso como miembro del proyecto de Firebase.
-2. **Android:** en Firebase → *Configuración del proyecto* → *Tus apps*, la app Android debe estar registrada con el package `com.anonymous.vetconectamobile` (el de `app.json`). Descargar `google-services.json` y dejarlo en la **raíz del repo**.
+2. **Android:** en Firebase → _Configuración del proyecto_ → _Tus apps_, la app Android debe estar registrada con el package `com.anonymous.vetconectamobile` (el de `app.json`). Descargar `google-services.json` y dejarlo en la **raíz del repo**.
 3. Instalar la librería (solo la primera vez que se integra esta rama):
 
    ```bash
@@ -212,8 +220,8 @@ La app recibe recordatorios de citas y controles con [`expo-notifications`](http
 
 ### iOS (solo si el equipo tiene cuenta de Apple Developer pagada)
 
-- En Apple Developer → *Keys*, crear una clave con **Apple Push Notifications service (APNs)** y descargar el `.p8` (se descarga una sola vez). Anotar el *Key ID* y el *Team ID*.
-- Registrar la app iOS en Firebase con el bundle `com.anonymous.vetconectamobile` y cargar la clave `.p8` en *Cloud Messaging → Configuración de apps de Apple*.
+- En Apple Developer → _Keys_, crear una clave con **Apple Push Notifications service (APNs)** y descargar el `.p8` (se descarga una sola vez). Anotar el _Key ID_ y el _Team ID_.
+- Registrar la app iOS en Firebase con el bundle `com.anonymous.vetconectamobile` y cargar la clave `.p8` en _Cloud Messaging → Configuración de apps de Apple_.
 - **Limitación conocida:** con `expo-notifications`, iOS entrega un token de **APNs**, no de FCM. La consola de Firebase solo envía a tokens de FCM, así que en iOS el envío de prueba debe hacerse con APNs directo. La app informa al backend el tipo de token (`proveedor: 'fcm' | 'apns'`).
 
 ### Probar desde la consola de Firebase
@@ -225,14 +233,14 @@ La app recibe recordatorios de citas y controles con [`expo-notifications`](http
    <token>
    ```
 
-2. En Firebase → *Messaging* → nueva campaña de *Notificaciones*: escribir título y texto.
-3. En *Opciones adicionales*: canal de Android `recordatorios` y, en *Datos personalizados*, la clave `citaId` con el id de una cita (con los mocks: `cita-005`).
-4. Volver al primer paso → *Enviar mensaje de prueba* → pegar el token.
+2. En Firebase → _Messaging_ → nueva campaña de _Notificaciones_: escribir título y texto.
+3. En _Opciones adicionales_: canal de Android `recordatorios` y, en _Datos personalizados_, la clave `citaId` con el id de una cita (con los mocks: `cita-005`).
+4. Volver al primer paso → _Enviar mensaje de prueba_ → pegar el token.
 
-| Estado de la app | Qué debe pasar |
-|---|---|
-| Abierta | Aparece el banner del sistema |
-| En segundo plano | Aparece en la bandeja; al tocarla abre *Mis citas* con la cita destacada |
-| Cerrada (deslizada fuera de recientes) | Igual que en segundo plano; si no hay sesión, primero pide login |
+| Estado de la app                       | Qué debe pasar                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| Abierta                                | Aparece el banner del sistema                                            |
+| En segundo plano                       | Aparece en la bandeja; al tocarla abre _Mis citas_ con la cita destacada |
+| Cerrada (deslizada fuera de recientes) | Igual que en segundo plano; si no hay sesión, primero pide login         |
 
-Sin `citaId`, al tocar se abre la pestaña *Avisos* (centro de notificaciones). No usar *Forzar detención* para probar "cerrada": Android no entrega notificaciones a una app detenida a la fuerza hasta que se abra de nuevo.
+Sin `citaId`, al tocar se abre la pestaña _Avisos_ (centro de notificaciones). No usar _Forzar detención_ para probar "cerrada": Android no entrega notificaciones a una app detenida a la fuerza hasta que se abra de nuevo.

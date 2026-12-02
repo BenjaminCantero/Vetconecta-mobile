@@ -9,7 +9,14 @@ export type {
   Credentials,
   RegisterData,
   PasswordResetData,
+  SetPasswordData,
 } from './domain/useAuth';
+
+export {
+  InvalidSetupCodeError,
+  ExpiredSetupCodeError,
+  PasswordAlreadySetError,
+} from './domain/authErrors';
 
 export type { User, UserRole } from './domain/User';
 
@@ -24,6 +31,8 @@ export { default as WelcomeScreen } from './presentation/screens/WelcomeScreen';
 export { default as RegisterScreen } from './presentation/screens/RegisterScreen';
 
 export { default as ForgotPasswordScreen } from './presentation/screens/ForgotPasswordScreen';
+
+export { default as CreatePasswordScreen } from './presentation/screens/CreatePasswordScreen';
 
 // Más adelante se puede dejar de exponer públicamente
 // authRepository y useAuth cuando toda la autenticación

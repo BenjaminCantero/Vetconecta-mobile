@@ -1,16 +1,18 @@
 // Responsabilidad: tipos request/response de la API de reservas (capa DATA).
-// La respuesta de POST /citas y PATCH /citas/:id/cancelar es una cita
-// (`AppointmentDto`).
+// POST /v1/scheduling/appointments y PATCH /v1/scheduling/appointments/:id/cancel
+// responden una cita (`ApiAppointmentDto`).
 
 export interface BookingRequestDto {
-  id_mascota: string;
-  id_veterinario: string;
-  id_especialidad: string;
-  fecha: string; // YYYY-MM-DD
-  hora: string; // HH:mm
+  petId: string;
+  vetUserId: string;
+  specialtyId: string;
+  // ISO 8601 con zona horaria, p. ej. "2026-12-10T09:00:00-03:00".
+  startTime: string;
 }
 
-// Forma esperada del cuerpo de error 400; el backend puede omitirlo.
-export interface BookingErrorDto {
-  mensaje?: string;
+// Cuerpo de error común del gateway y los microservicios.
+export interface ApiErrorDto {
+  statusCode?: number;
+  error?: string;
+  message?: string | string[];
 }

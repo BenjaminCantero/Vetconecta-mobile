@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isPushSupported } from '../notifications/pushClient';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/typography';
 
@@ -115,7 +116,8 @@ export function TabNavigator() {
     <NotificationsProvider>
       <ActivePetSync />
       <TabsContent />
-      <PushNotificationsBridge />
+      {/* En Expo Go no hay push en Android: montarlo rompería la app. */}
+      {isPushSupported && <PushNotificationsBridge />}
     </NotificationsProvider>
   );
 }

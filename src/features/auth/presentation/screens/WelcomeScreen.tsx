@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FEATURES } from '../../../../core/config/features';
 import { colors } from '../../../../core/theme/colors';
 
 import { fonts } from '../../../../core/theme/typography';
@@ -45,15 +46,17 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.buttons}>
-        <AuthButton
-          label="Crear Cuenta"
-          variant="light"
-          onPress={() => navigation.navigate('Register' as never)}
-        />
+        {FEATURES.REGISTER && (
+          <AuthButton
+            label="Crear Cuenta"
+            variant="light"
+            onPress={() => navigation.navigate('Register' as never)}
+          />
+        )}
 
         <AuthButton
           label="Iniciar Sesión"
-          variant="outline"
+          variant={FEATURES.REGISTER ? 'outline' : 'light'}
           onPress={() => navigation.navigate('Login' as never)}
         />
       </View>
