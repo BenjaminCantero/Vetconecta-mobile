@@ -10,7 +10,13 @@
 
 import { useMemo } from 'react';
 import { Platform } from 'react-native';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+
+// Expo Go (SDK 53+) ya no incluye las notificaciones push de Android: cualquier
+// llamada a esa parte de expo-notifications lanza un error y rompe el render.
+// Push solo funciona en un development build o en una build de EAS.
+export const isPushSupported = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 // Debe coincidir con 'defaultChannel' del plugin expo-notifications en app.json.
 export const REMINDERS_CHANNEL_ID = 'recordatorios';
