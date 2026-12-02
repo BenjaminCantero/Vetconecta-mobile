@@ -14,7 +14,14 @@ export function ActivePetSync() {
   const { setPets } = useActivePet();
 
   useEffect(() => {
-    setPets(pets.map((pet) => ({ id: pet.id, name: pet.name, photoUrl: pet.photoUrl })));
+    setPets(
+      pets.map((pet) => ({
+        id: pet.id,
+        name: pet.name,
+        photoUrl: pet.photoUrl,
+        species: pet.species,
+      })),
+    );
   }, [pets, setPets]);
 
   return null;

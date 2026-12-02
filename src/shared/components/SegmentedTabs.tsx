@@ -1,6 +1,6 @@
 // Responsabilidad: selector de dos o más secciones en línea (capa SHARED).
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors } from '../../core/theme/colors';
 import { fonts } from '../../core/theme/typography';
@@ -14,15 +14,17 @@ interface SegmentedTabsProps<T extends string> {
   options: SegmentedOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  style?: StyleProp<ViewStyle>;
 }
 
 export function SegmentedTabs<T extends string>({
   options,
   value,
   onChange,
+  style,
 }: SegmentedTabsProps<T>) {
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, style]}>
       {options.map((option) => {
         const selected = option.value === value;
 

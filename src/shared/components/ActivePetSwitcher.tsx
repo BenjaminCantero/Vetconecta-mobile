@@ -2,6 +2,7 @@
 // (capa SHARED). Lee y cambia la mascota de ActivePetContext; al cambiarla,
 // las pantallas que dependen de ella se recargan solas.
 // Con una sola mascota (o ninguna) no se muestra: no hay nada que elegir.
+// Va sobre el degradé de <BrandHeader>: chips translúcidos y el elegido en blanco.
 
 import {
   Pressable,
@@ -51,11 +52,17 @@ export function ActivePetSwitcher({ onChange, style }: ActivePetSwitcherProps) {
             accessibilityHint="Cambia la mascota activa"
             accessibilityState={{ selected }}
             android_ripple={{
-              color: colors.appDivider,
+              color: 'rgba(255,255,255,0.3)',
             }}
             style={[styles.chip, selected && styles.chipSelected]}
           >
-            <PetAvatar name={pet.name} photoUrl={pet.photoUrl} size={30} />
+            <PetAvatar
+              id={pet.id}
+              name={pet.name}
+              photoUrl={pet.photoUrl}
+              species={pet.species}
+              size={30}
+            />
 
             <Text allowFontScaling style={[styles.name, selected && styles.nameSelected]}>
               {pet.name}
@@ -86,14 +93,14 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 24,
     borderWidth: 1.5,
-    borderColor: colors.appMuted,
-    backgroundColor: colors.appSurface,
+    borderColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     overflow: 'hidden',
   },
 
   chipSelected: {
-    borderColor: colors.appHeading,
-    backgroundColor: colors.tintPurple,
+    borderColor: colors.appSurface,
+    backgroundColor: colors.appSurface,
   },
 
   name: {
@@ -101,7 +108,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontFamily: fonts.medium,
     fontSize: 14,
-    color: colors.appMuted,
+    color: colors.textLight,
   },
 
   nameSelected: {

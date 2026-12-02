@@ -62,7 +62,13 @@ export function PetProfileCard({ pet, onPress }: PetProfileCardProps) {
 
   const identity = (
     <>
-      <PetAvatar name={pet.name} photoUrl={pet.photoUrl} size={104} />
+      <PetAvatar
+        id={pet.id}
+        name={pet.name}
+        photoUrl={pet.photoUrl}
+        species={pet.species}
+        size={104}
+      />
 
       <View style={[styles.identity, useVerticalLayout && styles.identityVertical]}>
         <Text style={styles.name}>{pet.name}</Text>

@@ -34,7 +34,13 @@ export function PetSummaryCard({ pet }: PetSummaryCardProps) {
   return (
     <View style={styles.card}>
       <View style={[styles.header, useVerticalLayout && styles.headerVertical]}>
-        <PetAvatar name={pet.name} photoUrl={pet.photoUrl} size={74} />
+        <PetAvatar
+          id={pet.id}
+          name={pet.name}
+          photoUrl={pet.photoUrl}
+          species={pet.species}
+          size={74}
+        />
 
         <View style={[styles.identity, useVerticalLayout && styles.identityVertical]}>
           <View style={styles.nameRow}>
