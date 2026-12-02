@@ -6,12 +6,14 @@
 
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActivePetSwitcher } from '../../../../shared/components/ActivePetSwitcher';
 import { OfflineBanner } from '../../../../shared/components/OfflineBanner';
+import { ScreenSheet } from '../../../../shared/components/BrandHeader';
+import { useActivePet } from '../../../../shared/context/ActivePetContext';
+import { StackHeader } from '../../../../shared/components/StackHeader';
 import { QueryState } from '../../../../shared/components/QueryState';
 import { StatRow } from '../../../../shared/components/StatRow';
 import { useFetch } from '../../../../shared/hooks/useFetch';
@@ -35,43 +37,29 @@ export default function HealthCardScreen({ route, navigation }: Props) {
 
   const { pets } = usePets(petsRepository);
   const pet = pets.find((item) => item.id === petId);
+  // Mientras llegan las mascotas, el nombre sale del selector ya cargado.
+  const { pets: knownPets } = useActivePet();
+  const petName = pet?.name ?? knownPets.find((item) => item.id === petId)?.name ?? 'tu mascota';
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel="Volver"
-          accessibilityHint="Regresa a la pantalla anterior"
-          android_ripple={{
-            color: colors.appDivider,
-            borderless: true,
-          }}
-          style={styles.back}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.appHeading} />
-        </Pressable>
+    <View style={styles.container}>
+      <StackHeader
+        title={`Carnet de ${petName}`}
+        subtitle="Vacunas, controles y tratamientos"
+        onBack={() => navigation.goBack()}
+      >
+        {/* Cambiar de mascota recarga el carnet sin volver atrás. */}
+        <ActivePetSwitcher onChange={(id) => navigation.setParams({ petId: id })} />
+      </StackHeader>
 
-        <View style={styles.titles}>
-          <Text accessibilityRole="header" style={styles.title}>
-            Carnet de {pet?.name ?? 'tu mascota'}
-          </Text>
-        </View>
-      </View>
-
-      {/* Cambiar de mascota recarga el carnet sin volver atrás. */}
-      <ActivePetSwitcher
-        style={styles.switcher}
-        onChange={(id) => navigation.setParams({ petId: id })}
-      />
-
-      <HealthCardContent
-        key={petId}
-        petId={petId}
-        petName={pet?.name ?? 'tu mascota'}
-        bottomInset={insets.bottom}
-      />
+      <ScreenSheet>
+        <HealthCardContent
+          key={petId}
+          petId={petId}
+          petName={petName}
+          bottomInset={insets.bottom}
+        />
+      </ScreenSheet>
     </View>
   );
 }
@@ -171,6 +159,7 @@ function HealthCardContent({ petId, petName, bottomInset }: HealthCardContentPro
         isEmpty={(events ?? []).length === 0}
         emptyMessage={`Todavía no hay vacunas, controles ni tratamientos registrados para ${petName}.`}
         emptySuggestion="Si tu mascota recibió una atención recientemente, consulta con tu clínica veterinaria o actualiza el carnet."
+        emptyIllustration="noRecords"
         emptyActionLabel="Actualizar carnet"
         onEmptyAction={refetch}
         onRetry={refetch}
@@ -233,39 +222,6 @@ const styles = StyleSheet.create({
   offlineBanner: {
     marginHorizontal: 20,
     marginBottom: 12,
-  },
-
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-
-  switcher: {
-    flexGrow: 0,
-    paddingHorizontal: 20,
-    marginBottom: 12,
-  },
-
-  back: {
-    width: 48,
-    height: 48,
-    flexShrink: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  titles: {
-    flex: 1,
-    minWidth: 0,
-  },
-
-  title: {
-    fontFamily: fonts.extrabold,
-    fontSize: 24,
-    color: colors.appHeading,
   },
 
   scroll: {

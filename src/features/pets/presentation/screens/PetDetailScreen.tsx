@@ -3,12 +3,13 @@
 // calcula en el dominio con calculateAge a partir de la fecha de nacimiento.
 // No conoce Axios.
 
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../../../../shared/components/Button';
+import { ScreenSheet } from '../../../../shared/components/BrandHeader';
+import { StackHeader } from '../../../../shared/components/StackHeader';
 import { QueryState } from '../../../../shared/components/QueryState';
 import { formatDate } from '../../../../shared/utils/formatDate';
 import { colors } from '../../../../core/theme/colors';
@@ -42,88 +43,77 @@ export default function PetDetailScreen({ route, navigation }: Props) {
   const pet = pets.find((item) => item.id === petId);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel="Volver"
-          accessibilityHint="Regresa a la pantalla anterior"
-          android_ripple={{
-            color: colors.appDivider,
-            borderless: true,
-          }}
-          style={styles.back}
+    <View style={styles.container}>
+      <StackHeader
+        title={pet ? `Ficha de ${pet.name}` : 'Ficha de mascota'}
+        subtitle={pet?.breed}
+        onBack={() => navigation.goBack()}
+      />
+
+      <ScreenSheet>
+        <QueryState
+          isLoading={isLoading}
+          error={error}
+          isEmpty={!pet}
+          emptyMessage="No encontramos esta mascota. Puede que ya no esté asociada a tu cuenta."
+          emptySuggestion="Regresa a la pantalla anterior para consultar tus mascotas registradas."
+          emptyIllustration="noPets"
+          emptyActionLabel="Volver"
+          onEmptyAction={() => navigation.goBack()}
+          onRetry={refetch}
         >
-          <Ionicons name="chevron-back" size={24} color={colors.appHeading} />
-        </Pressable>
+          {pet && (
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+              showsVerticalScrollIndicator
+            >
+              <PetSummaryCard pet={pet} />
 
-        <Text accessibilityRole="header" style={styles.title}>
-          {pet ? `Ficha de ${pet.name}` : 'Ficha de mascota'}
-        </Text>
-      </View>
+              <View style={styles.card}>
+                <Text accessibilityRole="header" style={styles.sectionLabel}>
+                  Edad
+                </Text>
 
-      <QueryState
-        isLoading={isLoading}
-        error={error}
-        isEmpty={!pet}
-        emptyMessage="No encontramos esta mascota. Puede que ya no esté asociada a tu cuenta."
-        emptySuggestion="Regresa a la pantalla anterior para consultar tus mascotas registradas."
-        emptyActionLabel="Volver"
-        onEmptyAction={() => navigation.goBack()}
-        onRetry={refetch}
-      >
-        {pet && (
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-            showsVerticalScrollIndicator
-          >
-            <PetSummaryCard pet={pet} />
+                <Text style={styles.age}>{calculateAge(pet.birthDate)}</Text>
 
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.sectionLabel}>
-                Edad
-              </Text>
+                <Text style={styles.muted}>Nació el {formatDate(pet.birthDate)}</Text>
+              </View>
 
-              <Text style={styles.age}>{calculateAge(pet.birthDate)}</Text>
+              <View style={styles.card}>
+                <Text accessibilityRole="header" style={styles.sectionLabel}>
+                  Datos generales
+                </Text>
 
-              <Text style={styles.muted}>Nació el {formatDate(pet.birthDate)}</Text>
-            </View>
+                <DetailRow label="Especie" value={SPECIES_LABEL[pet.species]} />
 
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.sectionLabel}>
-                Datos generales
-              </Text>
+                <DetailRow label="Raza" value={pet.breed} />
 
-              <DetailRow label="Especie" value={SPECIES_LABEL[pet.species]} />
+                <DetailRow label="Sexo" value={formatSexAndSterilization(pet)} />
 
-              <DetailRow label="Raza" value={pet.breed} />
+                <DetailRow label="Microchip" value={pet.microchip ?? 'Sin registrar'} />
 
-              <DetailRow label="Sexo" value={formatSexAndSterilization(pet)} />
+                <DetailRow label="Último peso" value={formatWeight(pet.weightKg)} />
 
-              <DetailRow label="Microchip" value={pet.microchip ?? 'Sin registrar'} />
+                <DetailRow
+                  label="Próximo control"
+                  value={formatShortDate(pet.nextControlDate)}
+                  isLast
+                />
+              </View>
 
-              <DetailRow label="Último peso" value={formatWeight(pet.weightKg)} />
-
-              <DetailRow
-                label="Próximo control"
-                value={formatShortDate(pet.nextControlDate)}
-                isLast
+              <Button
+                label="Ver carnet digital"
+                onPress={() =>
+                  navigation.navigate('HealthCard', {
+                    petId: pet.id,
+                  })
+                }
               />
-            </View>
-
-            <Button
-              label="Ver carnet digital"
-              onPress={() =>
-                navigation.navigate('HealthCard', {
-                  petId: pet.id,
-                })
-              }
-            />
-          </ScrollView>
-        )}
-      </QueryState>
+            </ScrollView>
+          )}
+        </QueryState>
+      </ScreenSheet>
     </View>
   );
 }
@@ -156,30 +146,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.appBackground,
-  },
-
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-
-  back: {
-    width: 48,
-    height: 48,
-    flexShrink: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  title: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: fonts.extrabold,
-    fontSize: 22,
-    color: colors.appHeading,
   },
 
   scroll: {

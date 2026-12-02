@@ -20,6 +20,8 @@ import type { RootStackParamList } from '../../../../core/navigation/RootNavigat
 import { colors } from '../../../../core/theme/colors';
 import { fonts } from '../../../../core/theme/typography';
 import { Button } from '../../../../shared/components/Button';
+import { ScreenSheet } from '../../../../shared/components/BrandHeader';
+import { StackHeader } from '../../../../shared/components/StackHeader';
 import { QueryState } from '../../../../shared/components/QueryState';
 import {
   hasValidPasswordFormat,
@@ -186,178 +188,155 @@ export default function ProfileScreen({ navigation }: Props) {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Volver"
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.appHeading} />
-        </Pressable>
-        <Text style={styles.title}>Mi perfil</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <StackHeader
+        title="Mi perfil"
+        subtitle="Tus datos de contacto en la clínica"
+        onBack={() => navigation.goBack()}
+      />
 
-      <QueryState isLoading={isLoading} error={error} onRetry={reload}>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator
-          keyboardDismissMode="none"
-        >
-          <View style={styles.identity}>
-            <View style={styles.avatar}>
-              <Ionicons name="person" size={28} color={colors.appHeading} />
+      <ScreenSheet>
+        <QueryState isLoading={isLoading} error={error} onRetry={reload}>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator
+            keyboardDismissMode="none"
+          >
+            <View style={styles.identity}>
+              <View style={styles.avatar}>
+                <Ionicons name="person" size={28} color={colors.appHeading} />
+              </View>
+              <View>
+                <Text style={styles.name}>{profile?.fullName}</Text>
+                <Text style={styles.helper}>Datos del dueño de las mascotas</Text>
+              </View>
             </View>
-            <View>
-              <Text style={styles.name}>{profile?.fullName}</Text>
-              <Text style={styles.helper}>Datos del dueño de las mascotas</Text>
-            </View>
-          </View>
 
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Datos personales</Text>
-            <Field label="Nombre" value={profile?.fullName ?? ''} editable={false} />
-            <Field label="RUT" value={profile?.rut ?? ''} editable={false} />
-            <Text style={styles.readonlyNote}>El RUT no se puede editar desde la aplicación.</Text>
-          </View>
-
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Datos de contacto</Text>
-            <Field
-              label="Correo electrónico"
-              value={email}
-              error={contactErrors.email}
-              onChangeText={(value) => {
-                setEmail(value);
-                setContactErrors((current) => ({ ...current, email: undefined }));
-              }}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              textContentType="emailAddress"
-            />
-            <Field
-              label="Teléfono"
-              value={phone}
-              error={contactErrors.phone}
-              onChangeText={(value) => {
-                setPhone(value);
-                setContactErrors((current) => ({ ...current, phone: undefined }));
-              }}
-              keyboardType="phone-pad"
-              placeholder="+56 9 XXXX XXXX"
-              textContentType="telephoneNumber"
-            />
-            {contactMessage ? <Text style={styles.status}>{contactMessage}</Text> : null}
-            <Button
-              label={contactSaving ? 'Guardando…' : 'Guardar cambios'}
-              onPress={() => void saveContact()}
-              disabled={contactSaving}
-            />
-          </View>
-
-          {FEATURES.CHANGE_PASSWORD ? (
             <View style={styles.section}>
-              <Pressable
-                onPress={() => setShowPasswordForm((visible) => !visible)}
-                style={styles.passwordToggle}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showPasswordForm }}
-              >
-                <View>
-                  <Text style={styles.sectionTitle}>Contraseña</Text>
-                  <Text style={styles.helper}>Actualiza tu acceso cuando lo necesites.</Text>
-                </View>
-                <Ionicons
-                  name={showPasswordForm ? 'chevron-up' : 'chevron-down'}
-                  size={22}
-                  color={colors.appHeading}
-                />
-              </Pressable>
-
-              {showPasswordForm ? (
-                <View style={styles.passwordForm}>
-                  <Field
-                    label="Contraseña actual"
-                    value={currentPassword}
-                    error={passwordErrors.current}
-                    onChangeText={setCurrentPassword}
-                    secureTextEntry
-                    textContentType="password"
-                  />
-                  <Field
-                    label="Nueva contraseña"
-                    value={newPassword}
-                    error={passwordErrors.password}
-                    onChangeText={setNewPassword}
-                    secureTextEntry
-                    textContentType="newPassword"
-                  />
-                  <Field
-                    label="Confirmar nueva contraseña"
-                    value={confirmation}
-                    error={passwordErrors.confirmation}
-                    onChangeText={setConfirmation}
-                    secureTextEntry
-                    textContentType="newPassword"
-                  />
-                  <Text style={styles.passwordHint}>
-                    Mínimo 8 caracteres, con letras y números.
-                  </Text>
-                  {passwordMessage ? <Text style={styles.error}>{passwordMessage}</Text> : null}
-                  <Button
-                    label={passwordSaving ? 'Cambiando…' : 'Cambiar contraseña'}
-                    onPress={() => void savePassword()}
-                    disabled={passwordSaving}
-                  />
-                </View>
-              ) : null}
+              <Text style={styles.sectionTitle}>Datos personales</Text>
+              <Field label="Nombre" value={profile?.fullName ?? ''} editable={false} />
+              <Field label="RUT" value={profile?.rut ?? ''} editable={false} />
+              <Text style={styles.readonlyNote}>
+                El RUT no se puede editar desde la aplicación.
+              </Text>
             </View>
-          ) : null}
-        </ScrollView>
-      </QueryState>
-      <View style={[styles.logoutContainer, { paddingBottom: insets.bottom + 12 }]}>
-        <Pressable
-          onPress={confirmLogout}
-          style={styles.logoutButton}
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar sesión"
-          disabled={contactSaving || passwordSaving}
-          accessibilityState={{ disabled: contactSaving || passwordSaving }}
-        >
-          <Ionicons name="log-out-outline" size={22} color={colors.danger} />
-          <Text style={styles.logoutLabel}>Cerrar sesión</Text>
-        </Pressable>
-      </View>
+
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Datos de contacto</Text>
+              <Field
+                label="Correo electrónico"
+                value={email}
+                error={contactErrors.email}
+                onChangeText={(value) => {
+                  setEmail(value);
+                  setContactErrors((current) => ({ ...current, email: undefined }));
+                }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                textContentType="emailAddress"
+              />
+              <Field
+                label="Teléfono"
+                value={phone}
+                error={contactErrors.phone}
+                onChangeText={(value) => {
+                  setPhone(value);
+                  setContactErrors((current) => ({ ...current, phone: undefined }));
+                }}
+                keyboardType="phone-pad"
+                placeholder="+56 9 XXXX XXXX"
+                textContentType="telephoneNumber"
+              />
+              {contactMessage ? <Text style={styles.status}>{contactMessage}</Text> : null}
+              <Button
+                label={contactSaving ? 'Guardando…' : 'Guardar cambios'}
+                onPress={() => void saveContact()}
+                disabled={contactSaving}
+              />
+            </View>
+
+            {FEATURES.CHANGE_PASSWORD ? (
+              <View style={styles.section}>
+                <Pressable
+                  onPress={() => setShowPasswordForm((visible) => !visible)}
+                  style={styles.passwordToggle}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showPasswordForm }}
+                >
+                  <View>
+                    <Text style={styles.sectionTitle}>Contraseña</Text>
+                    <Text style={styles.helper}>Actualiza tu acceso cuando lo necesites.</Text>
+                  </View>
+                  <Ionicons
+                    name={showPasswordForm ? 'chevron-up' : 'chevron-down'}
+                    size={22}
+                    color={colors.appHeading}
+                  />
+                </Pressable>
+
+                {showPasswordForm ? (
+                  <View style={styles.passwordForm}>
+                    <Field
+                      label="Contraseña actual"
+                      value={currentPassword}
+                      error={passwordErrors.current}
+                      onChangeText={setCurrentPassword}
+                      secureTextEntry
+                      textContentType="password"
+                    />
+                    <Field
+                      label="Nueva contraseña"
+                      value={newPassword}
+                      error={passwordErrors.password}
+                      onChangeText={setNewPassword}
+                      secureTextEntry
+                      textContentType="newPassword"
+                    />
+                    <Field
+                      label="Confirmar nueva contraseña"
+                      value={confirmation}
+                      error={passwordErrors.confirmation}
+                      onChangeText={setConfirmation}
+                      secureTextEntry
+                      textContentType="newPassword"
+                    />
+                    <Text style={styles.passwordHint}>
+                      Mínimo 8 caracteres, con letras y números.
+                    </Text>
+                    {passwordMessage ? <Text style={styles.error}>{passwordMessage}</Text> : null}
+                    <Button
+                      label={passwordSaving ? 'Cambiando…' : 'Cambiar contraseña'}
+                      onPress={() => void savePassword()}
+                      disabled={passwordSaving}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </ScrollView>
+        </QueryState>
+        <View style={[styles.logoutContainer, { paddingBottom: insets.bottom + 12 }]}>
+          <Pressable
+            onPress={confirmLogout}
+            style={styles.logoutButton}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar sesión"
+            disabled={contactSaving || passwordSaving}
+            accessibilityState={{ disabled: contactSaving || passwordSaving }}
+          >
+            <Ionicons name="log-out-outline" size={22} color={colors.danger} />
+            <Text style={styles.logoutLabel}>Cerrar sesión</Text>
+          </Pressable>
+        </View>
+      </ScreenSheet>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.appBackground },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    backgroundColor: colors.appBackground,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 22,
-    backgroundColor: colors.appSurface,
-    borderWidth: 1,
-    borderColor: colors.appDivider,
-  },
-  headerSpacer: { width: 44 },
-  title: { fontFamily: fonts.extrabold, fontSize: 22, color: colors.appTitle },
   content: { paddingHorizontal: 20, gap: 20 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
   avatar: {

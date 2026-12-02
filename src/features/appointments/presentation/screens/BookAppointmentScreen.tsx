@@ -1,7 +1,7 @@
 // Responsabilidad: flujo de agendamiento (PRESENTATION).
 // D3 / FR-3 / UC-03. Etapa 3: selección, disponibilidad y confirmación de reserva.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -21,6 +21,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import { colors } from '../../../../core/theme/colors';
 import { fonts } from '../../../../core/theme/typography';
+import { ScreenSheet } from '../../../../shared/components/BrandHeader';
+import { PetAvatar } from '../../../../shared/components/PetAvatar';
+import { StackHeader } from '../../../../shared/components/StackHeader';
 import { useActivePet } from '../../../../shared/context/ActivePetContext';
 import { catalogRepository } from '../../../../core/catalog/catalogRepository';
 import { useFetch } from '../../../../shared/hooks/useFetch';
@@ -305,6 +308,7 @@ export default function BookAppointmentScreen({ navigation }: Props) {
     subtitle: string,
     selected: boolean,
     onPress: () => void,
+    leading?: ReactNode,
   ) => (
     <Pressable
       key={id}
@@ -313,6 +317,7 @@ export default function BookAppointmentScreen({ navigation }: Props) {
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
     >
+      {leading}
       <View style={styles.optionText}>
         <Text style={styles.optionTitle}>{title}</Text>
         {!!subtitle && <Text style={styles.optionSubtitle}>{subtitle}</Text>}
@@ -327,336 +332,336 @@ export default function BookAppointmentScreen({ navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable
-          onPress={handleBack}
-          disabled={isSubmitting}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Volver"
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.appHeading} />
-        </Pressable>
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Agendar hora</Text>
-          <Text style={styles.headerSubtitle}>Paso {step} de 5</Text>
-        </View>
-      </View>
-
-      <View style={styles.progress}>
-        {[1, 2, 3, 4, 5].map((number) => (
-          <View
-            key={number}
-            style={[styles.progressSegment, number <= step && styles.progressActive]}
-          />
-        ))}
-      </View>
-
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator
+      <StackHeader
+        title="Agendar hora"
+        subtitle={`Paso ${step} de 5`}
+        onBack={handleBack}
+        backDisabled={isSubmitting}
       >
-        <Text style={styles.title}>{titleByStep[step]}</Text>
+        <View style={styles.progress}>
+          {[1, 2, 3, 4, 5].map((number) => (
+            <View
+              key={number}
+              style={[styles.progressSegment, number <= step && styles.progressActive]}
+            />
+          ))}
+        </View>
+      </StackHeader>
 
-        {step === 1 && (
-          <>
-            <Text style={styles.description}>Elige la mascota que necesita atención.</Text>
-            {pets.map((pet) =>
-              renderOption(pet.id, pet.name, 'Mascota registrada', petId === pet.id, () => {
-                if (petId !== pet.id) {
-                  setPetId(pet.id);
-                  setDate(null);
-                  setHour(null);
-                }
-              }),
-            )}
-            {pets.length === 0 && (
-              <Text style={styles.description}>
-                No hay mascotas disponibles. Revisa tus registros en Mis mascotas.
-              </Text>
-            )}
-          </>
-        )}
+      <ScreenSheet>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator
+        >
+          <Text style={styles.title}>{titleByStep[step]}</Text>
 
-        {step === 2 && (
-          <>
-            <Text style={styles.description}>
-              ¿Qué tipo de atención necesita {selectedPet?.name ?? 'tu mascota'}?
-            </Text>
-            {specialtiesQuery.isLoading && specialties.length === 0 && (
-              <ActivityIndicator
-                color={colors.appHeading}
-                accessibilityLabel="Cargando especialidades"
-              />
-            )}
-            {specialtiesQuery.error && (
-              <Pressable onPress={specialtiesQuery.refetch} accessibilityRole="button">
+          {step === 1 && (
+            <>
+              <Text style={styles.description}>Elige la mascota que necesita atención.</Text>
+              {pets.map((pet) =>
+                renderOption(
+                  pet.id,
+                  pet.name,
+                  'Mascota registrada',
+                  petId === pet.id,
+                  () => {
+                    if (petId !== pet.id) {
+                      setPetId(pet.id);
+                      setDate(null);
+                      setHour(null);
+                    }
+                  },
+                  <PetAvatar
+                    id={pet.id}
+                    name={pet.name}
+                    photoUrl={pet.photoUrl}
+                    species={pet.species}
+                    size={44}
+                  />,
+                ),
+              )}
+              {pets.length === 0 && (
                 <Text style={styles.description}>
-                  {specialtiesQuery.error.message || 'No se pudieron cargar las especialidades.'}{' '}
-                  Toca para reintentar.
-                </Text>
-              </Pressable>
-            )}
-            {specialties.map((item) =>
-              renderOption(
-                item.id,
-                item.name,
-                `${item.durationMinutes} min aprox.`,
-                specialtyId === item.id,
-                () => handleSelectSpecialty(item.id),
-              ),
-            )}
-          </>
-        )}
-
-        {step === 3 && (
-          <>
-            <Text style={styles.description}>
-              Profesionales para{' '}
-              {selectedSpecialty?.name.toLowerCase() ?? 'la especialidad seleccionada'}.
-            </Text>
-            {veterinarians.map((vet) =>
-              renderOption(
-                vet.id,
-                vet.name,
-                selectedSpecialty?.name ?? '',
-                veterinarianId === vet.id,
-                () => handleSelectVeterinarian(vet.id),
-              ),
-            )}
-            {veterinariansQuery.isLoading && (
-              <ActivityIndicator
-                color={colors.appHeading}
-                accessibilityLabel="Cargando profesionales"
-              />
-            )}
-            {veterinariansQuery.error && (
-              <Pressable onPress={veterinariansQuery.refetch} accessibilityRole="button">
-                <Text style={styles.description}>
-                  {veterinariansQuery.error.message || 'No se pudieron cargar los profesionales.'}{' '}
-                  Toca para reintentar.
-                </Text>
-              </Pressable>
-            )}
-            {!veterinariansQuery.isLoading &&
-              !veterinariansQuery.error &&
-              veterinarians.length === 0 && (
-                <Text style={styles.description}>
-                  No hay profesionales disponibles para esta especialidad. Vuelve atrás y elige otra
-                  especialidad.
+                  No hay mascotas disponibles. Revisa tus registros en Mis mascotas.
                 </Text>
               )}
-          </>
-        )}
+            </>
+          )}
 
-        {step === 4 && (
-          <>
-            <Text style={styles.description}>
-              Elige un día de atención y luego una hora disponible.
-            </Text>
-            <View style={[styles.calendarCard, compactCalendar && styles.calendarCompact]}>
-              <View style={styles.monthHeader}>
-                <Pressable
-                  onPress={() => changeMonth(-1)}
-                  disabled={!canGoPreviousMonth}
-                  style={styles.monthButton}
-                  accessibilityRole="button"
-                  accessibilityLabel="Mes anterior"
-                >
-                  <Ionicons
-                    name="chevron-back"
-                    size={22}
-                    color={canGoPreviousMonth ? colors.appHeading : colors.appDivider}
-                  />
+          {step === 2 && (
+            <>
+              <Text style={styles.description}>
+                ¿Qué tipo de atención necesita {selectedPet?.name ?? 'tu mascota'}?
+              </Text>
+              {specialtiesQuery.isLoading && specialties.length === 0 && (
+                <ActivityIndicator
+                  color={colors.appHeading}
+                  accessibilityLabel="Cargando especialidades"
+                />
+              )}
+              {specialtiesQuery.error && (
+                <Pressable onPress={specialtiesQuery.refetch} accessibilityRole="button">
+                  <Text style={styles.description}>
+                    {specialtiesQuery.error.message || 'No se pudieron cargar las especialidades.'}{' '}
+                    Toca para reintentar.
+                  </Text>
                 </Pressable>
-                <Text style={styles.monthTitle}>{monthTitle(displayedMonth)}</Text>
-                <Pressable
-                  onPress={() => changeMonth(1)}
-                  style={styles.monthButton}
-                  accessibilityRole="button"
-                  accessibilityLabel="Mes siguiente"
-                >
-                  <Ionicons name="chevron-forward" size={22} color={colors.appHeading} />
-                </Pressable>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View
-                  style={[
-                    styles.calendarGrid,
-                    { width: Math.max(308, width - (compactCalendar ? 48 : 68)) },
-                  ]}
-                >
-                  {WEEKDAYS.map((day) => (
-                    <View key={day} style={styles.dayCell}>
-                      <Text style={styles.weekdayText}>{day}</Text>
-                    </View>
-                  ))}
-                  {calendarDays.map((key, index) => {
-                    const disabled = !key || key < todayKey;
-                    const selected = !!key && date === key;
-                    return (
-                      <View key={key ?? `blank-${index}`} style={styles.dayCell}>
-                        {key && (
-                          <Pressable
-                            onPress={() => handleSelectDate(key)}
-                            disabled={disabled}
-                            style={[styles.dayButton, selected && styles.selectedDay]}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Seleccionar ${key}`}
-                            accessibilityState={{ disabled, selected }}
-                          >
-                            <Text
-                              style={[
-                                styles.dayText,
-                                disabled && styles.disabledDayText,
-                                selected && styles.selectedDayText,
-                              ]}
-                            >
-                              {fromLocalDateKey(key).getDate()}
-                            </Text>
-                          </Pressable>
-                        )}
-                      </View>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            </View>
+              )}
+              {specialties.map((item) =>
+                renderOption(
+                  item.id,
+                  item.name,
+                  `${item.durationMinutes} min aprox.`,
+                  specialtyId === item.id,
+                  () => handleSelectSpecialty(item.id),
+                ),
+              )}
+            </>
+          )}
 
-            <Text style={styles.sectionTitle}>Horarios disponibles</Text>
-            {!date ? (
+          {step === 3 && (
+            <>
               <Text style={styles.description}>
-                Selecciona una fecha para consultar los horarios.
+                Profesionales para{' '}
+                {selectedSpecialty?.name.toLowerCase() ?? 'la especialidad seleccionada'}.
               </Text>
-            ) : isLoading ? (
-              <View style={styles.feedbackRow}>
-                <ActivityIndicator color={colors.appHeading} />
-                <Text style={styles.description}>Consultando disponibilidad...</Text>
-              </View>
-            ) : error ? (
-              <View style={styles.feedbackCard}>
-                <Text style={styles.description}>{error.message}</Text>
-                <Pressable onPress={refetch} style={styles.retryButton} accessibilityRole="button">
-                  <Text style={styles.retryText}>Reintentar</Text>
+              {veterinarians.map((vet) =>
+                renderOption(
+                  vet.id,
+                  vet.name,
+                  selectedSpecialty?.name ?? '',
+                  veterinarianId === vet.id,
+                  () => handleSelectVeterinarian(vet.id),
+                ),
+              )}
+              {veterinariansQuery.isLoading && (
+                <ActivityIndicator
+                  color={colors.appHeading}
+                  accessibilityLabel="Cargando profesionales"
+                />
+              )}
+              {veterinariansQuery.error && (
+                <Pressable onPress={veterinariansQuery.refetch} accessibilityRole="button">
+                  <Text style={styles.description}>
+                    {veterinariansQuery.error.message || 'No se pudieron cargar los profesionales.'}{' '}
+                    Toca para reintentar.
+                  </Text>
                 </Pressable>
-              </View>
-            ) : validHours.length === 0 ? (
+              )}
+              {!veterinariansQuery.isLoading &&
+                !veterinariansQuery.error &&
+                veterinarians.length === 0 && (
+                  <Text style={styles.description}>
+                    No hay profesionales disponibles para esta especialidad. Vuelve atrás y elige
+                    otra especialidad.
+                  </Text>
+                )}
+            </>
+          )}
+
+          {step === 4 && (
+            <>
               <Text style={styles.description}>
-                No hay horas disponibles para esta fecha. Selecciona otro día.
+                Elige un día de atención y luego una hora disponible.
               </Text>
-            ) : (
-              <View style={styles.hoursGrid}>
-                {validHours.map((slot) => (
+              <View style={[styles.calendarCard, compactCalendar && styles.calendarCompact]}>
+                <View style={styles.monthHeader}>
                   <Pressable
-                    key={slot}
-                    onPress={() => setHour(slot)}
-                    style={[styles.hourButton, hour === slot && styles.selectedHour]}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: hour === slot }}
+                    onPress={() => changeMonth(-1)}
+                    disabled={!canGoPreviousMonth}
+                    style={styles.monthButton}
+                    accessibilityRole="button"
+                    accessibilityLabel="Mes anterior"
                   >
-                    <Text style={[styles.hourText, hour === slot && styles.selectedHourText]}>
-                      {slot}
-                    </Text>
+                    <Ionicons
+                      name="chevron-back"
+                      size={22}
+                      color={canGoPreviousMonth ? colors.appHeading : colors.appDivider}
+                    />
                   </Pressable>
-                ))}
+                  <Text style={styles.monthTitle}>{monthTitle(displayedMonth)}</Text>
+                  <Pressable
+                    onPress={() => changeMonth(1)}
+                    style={styles.monthButton}
+                    accessibilityRole="button"
+                    accessibilityLabel="Mes siguiente"
+                  >
+                    <Ionicons name="chevron-forward" size={22} color={colors.appHeading} />
+                  </Pressable>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View
+                    style={[
+                      styles.calendarGrid,
+                      { width: Math.max(308, width - (compactCalendar ? 48 : 68)) },
+                    ]}
+                  >
+                    {WEEKDAYS.map((day) => (
+                      <View key={day} style={styles.dayCell}>
+                        <Text style={styles.weekdayText}>{day}</Text>
+                      </View>
+                    ))}
+                    {calendarDays.map((key, index) => {
+                      const disabled = !key || key < todayKey;
+                      const selected = !!key && date === key;
+                      return (
+                        <View key={key ?? `blank-${index}`} style={styles.dayCell}>
+                          {key && (
+                            <Pressable
+                              onPress={() => handleSelectDate(key)}
+                              disabled={disabled}
+                              style={[styles.dayButton, selected && styles.selectedDay]}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Seleccionar ${key}`}
+                              accessibilityState={{ disabled, selected }}
+                            >
+                              <Text
+                                style={[
+                                  styles.dayText,
+                                  disabled && styles.disabledDayText,
+                                  selected && styles.selectedDayText,
+                                ]}
+                              >
+                                {fromLocalDateKey(key).getDate()}
+                              </Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
               </View>
-            )}
-          </>
-        )}
 
-        {step === 5 && (
-          <>
-            <Text style={styles.description}>Comprueba los datos antes de confirmar tu cita.</Text>
-            <View style={styles.summary}>
-              <Text style={styles.summaryTitle}>Resumen de la reserva</Text>
-              <Text style={styles.summaryText}>
-                Mascota: {selectedPet?.name ?? 'Sin seleccionar'}
-              </Text>
-              <Text style={styles.summaryText}>
-                Especialidad: {selectedSpecialty?.name ?? 'Sin seleccionar'}
-              </Text>
-              <Text style={styles.summaryText}>
-                Veterinario: {selectedVeterinarian?.name ?? 'Sin seleccionar'}
-              </Text>
-              <Text style={styles.summaryText}>Fecha: {date ?? 'Sin seleccionar'}</Text>
-              <Text style={styles.summaryText}>Hora: {hour ?? 'Sin seleccionar'}</Text>
-            </View>
-            <View style={styles.feedbackCard}>
+              <Text style={styles.sectionTitle}>Horarios disponibles</Text>
+              {!date ? (
+                <Text style={styles.description}>
+                  Selecciona una fecha para consultar los horarios.
+                </Text>
+              ) : isLoading ? (
+                <View style={styles.feedbackRow}>
+                  <ActivityIndicator color={colors.appHeading} />
+                  <Text style={styles.description}>Consultando disponibilidad...</Text>
+                </View>
+              ) : error ? (
+                <View style={styles.feedbackCard}>
+                  <Text style={styles.description}>{error.message}</Text>
+                  <Pressable
+                    onPress={refetch}
+                    style={styles.retryButton}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.retryText}>Reintentar</Text>
+                  </Pressable>
+                </View>
+              ) : validHours.length === 0 ? (
+                <Text style={styles.description}>
+                  No hay horas disponibles para esta fecha. Selecciona otro día.
+                </Text>
+              ) : (
+                <View style={styles.hoursGrid}>
+                  {validHours.map((slot) => (
+                    <Pressable
+                      key={slot}
+                      onPress={() => setHour(slot)}
+                      style={[styles.hourButton, hour === slot && styles.selectedHour]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: hour === slot }}
+                    >
+                      <Text style={[styles.hourText, hour === slot && styles.selectedHourText]}>
+                        {slot}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+
+          {step === 5 && (
+            <>
               <Text style={styles.description}>
-                Al confirmar, se verificará nuevamente la disponibilidad antes de registrar tu cita.
+                Comprueba los datos antes de confirmar tu cita.
               </Text>
-            </View>
-          </>
-        )}
-      </ScrollView>
+              <View style={styles.summary}>
+                <Text style={styles.summaryTitle}>Resumen de la reserva</Text>
+                <Text style={styles.summaryText}>
+                  Mascota: {selectedPet?.name ?? 'Sin seleccionar'}
+                </Text>
+                <Text style={styles.summaryText}>
+                  Especialidad: {selectedSpecialty?.name ?? 'Sin seleccionar'}
+                </Text>
+                <Text style={styles.summaryText}>
+                  Veterinario: {selectedVeterinarian?.name ?? 'Sin seleccionar'}
+                </Text>
+                <Text style={styles.summaryText}>Fecha: {date ?? 'Sin seleccionar'}</Text>
+                <Text style={styles.summaryText}>Hora: {hour ?? 'Sin seleccionar'}</Text>
+              </View>
+              <View style={styles.feedbackCard}>
+                <Text style={styles.description}>
+                  Al confirmar, se verificará nuevamente la disponibilidad antes de registrar tu
+                  cita.
+                </Text>
+              </View>
+            </>
+          )}
+        </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
-        <Pressable
-          onPress={handleBack}
-          disabled={isSubmitting}
-          style={[styles.secondaryButton, isSubmitting && styles.disabledButton]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.secondaryText}>Atrás</Text>
-        </Pressable>
-        {step < 5 ? (
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
           <Pressable
-            onPress={handleContinue}
-            disabled={!canContinue}
-            style={[styles.primaryButton, !canContinue && styles.disabledButton]}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canContinue }}
-          >
-            <Text style={styles.primaryText}>Continuar</Text>
-            <Ionicons name="arrow-forward" size={19} color={colors.textLight} />
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={handleConfirm}
+            onPress={handleBack}
             disabled={isSubmitting}
-            style={[styles.primaryButton, isSubmitting && styles.disabledButton]}
+            style={[styles.secondaryButton, isSubmitting && styles.disabledButton]}
             accessibilityRole="button"
-            accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
           >
-            {isSubmitting ? (
-              <ActivityIndicator color={colors.textLight} />
-            ) : (
-              <Ionicons name="checkmark-circle-outline" size={20} color={colors.textLight} />
-            )}
-            <Text style={styles.primaryText}>
-              {isSubmitting ? 'Confirmando...' : 'Confirmar reserva'}
-            </Text>
+            <Text style={styles.secondaryText}>Atrás</Text>
           </Pressable>
-        )}
-      </View>
+          {step < 5 ? (
+            <Pressable
+              onPress={handleContinue}
+              disabled={!canContinue}
+              style={[styles.primaryButton, !canContinue && styles.disabledButton]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canContinue }}
+            >
+              <Text style={styles.primaryText}>Continuar</Text>
+              <Ionicons name="arrow-forward" size={19} color={colors.textLight} />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={handleConfirm}
+              disabled={isSubmitting}
+              style={[styles.primaryButton, isSubmitting && styles.disabledButton]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator color={colors.textLight} />
+              ) : (
+                <Ionicons name="checkmark-circle-outline" size={20} color={colors.textLight} />
+              )}
+              <Text style={styles.primaryText}>
+                {isSubmitting ? 'Confirmando...' : 'Confirmar reserva'}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      </ScreenSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.appBackground },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    gap: 12,
+  progress: { flexDirection: 'row', gap: 6 },
+  progressSegment: {
+    flex: 1,
+    height: 6,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255,255,255,0.25)',
   },
-  backButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: colors.appSurface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerText: { flex: 1, gap: 3 },
-  headerTitle: { fontFamily: fonts.bold, fontSize: 21, color: colors.appTitle },
-  headerSubtitle: { fontFamily: fonts.medium, fontSize: 13, color: colors.appMuted },
-  progress: { flexDirection: 'row', gap: 6, paddingHorizontal: 20, marginBottom: 18 },
-  progressSegment: { flex: 1, height: 6, borderRadius: 6, backgroundColor: colors.appDivider },
-  progressActive: { backgroundColor: colors.appHeading },
+  progressActive: { backgroundColor: colors.appSurface },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 24, gap: 12 },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.appTitle, marginBottom: 4 },

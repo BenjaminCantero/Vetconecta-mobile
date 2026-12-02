@@ -3,12 +3,21 @@
 // vuelve a cargar sola en cuanto el teléfono recupera la conexión.
 
 import { useEffect } from 'react';
-import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { subscribeToReconnect } from '../../core/network/connectivity';
 import { colors } from '../../core/theme/colors';
 import { fonts } from '../../core/theme/typography';
+import { callClinic } from '../utils/callClinic';
 import { BrandGradient } from './BrandGradient';
 import { Button } from './Button';
 
@@ -49,12 +58,18 @@ export function OfflineScreen({ onRetry, style }: OfflineScreenProps) {
 
       {onRetry ? <Button label="Reintentar" onPress={onRetry} style={styles.action} /> : null}
 
-      <View style={styles.tip}>
-        <Ionicons name="call-outline" size={16} color={colors.appHeading} />
+      <Pressable
+        onPress={callClinic}
+        accessibilityRole="button"
+        accessibilityHint="Abre el teléfono para llamar a la clínica"
+        android_ripple={{ color: colors.secondary }}
+        style={styles.tip}
+      >
+        <Ionicons name="call" size={16} color={colors.appHeading} />
         <Text style={styles.tipText}>
-          ¿Es una urgencia? Llama directo a la clínica, no necesitas internet.
+          ¿Es una urgencia? Toca aquí para llamar a la clínica, no necesitas internet.
         </Text>
-      </View>
+      </Pressable>
     </View>
   );
 }
@@ -140,6 +155,8 @@ const styles = StyleSheet.create({
   },
 
   tip: {
+    minHeight: 48,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
