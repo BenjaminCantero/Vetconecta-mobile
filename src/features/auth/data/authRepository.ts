@@ -3,17 +3,10 @@
 //
 // Implementa el contrato AuthRepository definido en el dominio.
 //
-// Actualmente usa respuestas mock porque los endpoints reales
-// todavía no están disponibles.
-//
-// Cuando el backend esté operativo, los mocks serán reemplazados por:
-//
-// POST /v1/auth/login
-// POST /v1/auth/register
-// POST /v1/auth/password-reset
-// POST /v1/auth/logout
-// POST /v1/auth/refresh
-// POST /v1/auth/set-password
+// Contra la API (api-gateway de VETCONECTA):
+//   POST /v1/auth/login
+// Sin endpoint todavía (solo funcionan con ENV.USE_MOCKS):
+//   registro, recuperar contraseña, crear contraseña con código.
 
 import { isAxiosError } from 'axios';
 
@@ -22,6 +15,7 @@ import { httpClient } from '../../../core/api/httpClient';
 import { toHttpError } from '../../../core/api/httpError';
 import { onSessionExpired } from '../../../core/api/sessionEvents';
 import { ENV } from '../../../core/config/env';
+import { FEATURES, FeatureUnavailableError } from '../../../core/config/features';
 import { isOnline } from '../../../core/network/connectivity';
 import { StorageKeys, asyncStorage } from '../../../core/storage/asyncStorage';
 import { secureStorage } from '../../../core/storage/secureStorage';
@@ -34,15 +28,12 @@ import type {
   PasswordResetData,
   SetPasswordData,
 } from '../domain/useAuth';
-import {
-  ExpiredSetupCodeError,
-  InvalidSetupCodeError,
-  PasswordAlreadySetError,
-} from '../domain/authErrors';
+import { ExpiredSetupCodeError, InvalidSetupCodeError } from '../domain/authErrors';
 
 import type { User } from '../domain/User';
 
 import type {
+  LoginRequestDto,
   LoginResponseDto,
   RegisterRequestDto,
   PasswordResetRequestDto,
@@ -50,31 +41,46 @@ import type {
 } from './authDto';
 import { MOCK_EXPIRED_SETUP_CODE, MOCK_SETUP_CODE } from './authMock';
 
-const SET_PASSWORD_ERROR_MESSAGES = {
-  fallback: 'No pudimos crear tu contraseña. Inténtalo nuevamente.',
+const LOGIN_ERROR_MESSAGES = {
+  unauthorized: 'Correo o contraseña incorrectos.',
+  forbidden: 'Tu cuenta no está habilitada. Contacta a tu clínica.',
+  fallback: 'No pudimos iniciar sesión. Revisa tus datos e inténtalo de nuevo.',
 };
 
-// 400 y 422: código incorrecto. 410: vencido. 409: la cuenta ya tenía contraseña.
-function toSetPasswordError(error: unknown): Error {
-  if (isAxiosError(error)) {
-    const status = error.response?.status;
-    if (status === 400 || status === 422) return new InvalidSetupCodeError();
-    if (status === 410) return new ExpiredSetupCodeError();
-    if (status === 409) return new PasswordAlreadySetError();
-  }
-  return toHttpError(error, SET_PASSWORD_ERROR_MESSAGES);
+function simulateNetwork(ms = 800): Promise<void> {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
 // -----------------------------------------------------------------------------
 // MAPPERS
 // -----------------------------------------------------------------------------
 
-function toUser(dto: LoginResponseDto['user']): User {
+export function toUser(dto: LoginResponseDto): User {
   return {
     id: dto.id,
     email: dto.email,
     role: dto.role,
     clientId: dto.clientId,
+  };
+}
+
+function toLoginError(error: unknown): Error {
+  // 400: el backend rechazó el formato (p. ej. contraseña de menos de 6 caracteres).
+  // Para el dueño es lo mismo que datos incorrectos.
+  if (isAxiosError(error) && error.response?.status === 400) {
+    return new Error(LOGIN_ERROR_MESSAGES.unauthorized);
+  }
+  return toHttpError(error, LOGIN_ERROR_MESSAGES);
+}
+
+function mockLoginResponse(credentials: Credentials): LoginResponseDto {
+  return {
+    id: 'mock-user-id',
+    email: credentials.email,
+    role: 'owner',
+    status: 'active',
+    accessToken: 'mock-access-token',
+    clientId: 'mock-client-id',
   };
 }
 
@@ -88,113 +94,94 @@ export const authRepository: AuthRepository = {
   // ---------------------------------------------------------------------------
 
   async login(credentials: Credentials) {
-    // MOCK TEMPORAL
-    //
-    // En producción:
-    //
-    // POST /v1/auth/login
-    //
-    // {
-    //   email,
-    //   password
-    // }
+    let response: LoginResponseDto;
 
-    const mockResponse: LoginResponseDto = {
-      accessToken: 'mock-access-token',
+    if (ENV.USE_MOCKS) {
+      response = mockLoginResponse(credentials);
+    } else {
+      const request: LoginRequestDto = {
+        identifier: credentials.email.trim().toLowerCase(),
+        password: credentials.password,
+      };
 
-      refreshToken: 'mock-refresh-token',
+      try {
+        ({ data: response } = await httpClient.post<LoginResponseDto>(
+          ENDPOINTS.AUTH.LOGIN,
+          request,
+        ));
+      } catch (error) {
+        throw toLoginError(error);
+      }
 
-      user: {
-        id: 'mock-user-id',
+      if (typeof response?.accessToken !== 'string' || !response.accessToken) {
+        throw new Error(LOGIN_ERROR_MESSAGES.fallback);
+      }
 
-        email: credentials.email,
+      // La app es solo para dueños de mascotas.
+      if (response.role !== 'owner') {
+        throw new Error('Esta app es para dueños de mascotas. Usa el portal web de la clínica.');
+      }
+    }
 
-        role: 'owner',
+    const user = toUser(response);
 
-        clientId: 'mock-client-id',
-      },
-    };
-
-    const user = toUser(mockResponse.user);
-
-    await secureStorage.saveTokens(mockResponse.accessToken, mockResponse.refreshToken);
+    await secureStorage.saveTokens(response.accessToken);
 
     await asyncStorage.setItem(StorageKeys.AUTH_USER, user);
 
-    return {
-      user,
-
-      accessToken: mockResponse.accessToken,
-
-      refreshToken: mockResponse.refreshToken,
-    };
+    return { user, accessToken: response.accessToken };
   },
 
   // ---------------------------------------------------------------------------
-  // REGISTRO
+  // REGISTRO (solo mock)
   // ---------------------------------------------------------------------------
 
   async register(data: RegisterData) {
+    if (!FEATURES.REGISTER) {
+      throw new Error(
+        'El registro desde la app aún no está habilitado. Tu clínica debe crear tu cuenta.',
+      );
+    }
+
     const request: RegisterRequestDto = {
       nombres: data.nombres,
-
       apellidos: data.apellidos,
-
       rut: data.rut,
-
       email: data.email,
-
       telefono: data.telefono,
-
       password: data.password,
     };
 
-    // MOCK TEMPORAL
-    //
-    // En producción:
-    //
-    // POST /v1/auth/register
-    //
-    // auth-service creará la identidad del usuario
-    // y coordinará internamente la creación del
-    // perfil con clients-pets-service.
+    console.log('Registro simulado:', request.email);
 
-    console.log('Registro simulado:', request);
-
-    await new Promise<void>((resolve) => setTimeout(resolve, 800));
+    await simulateNetwork();
   },
 
   // ---------------------------------------------------------------------------
-  // RECUPERACIÓN DE CONTRASEÑA
+  // RECUPERACIÓN DE CONTRASEÑA (solo mock)
   // ---------------------------------------------------------------------------
 
   async requestPasswordReset(data: PasswordResetData) {
-    const request: PasswordResetRequestDto = {
-      email: data.email,
-    };
+    if (!FEATURES.PASSWORD_RESET) {
+      throw new FeatureUnavailableError('La recuperación de contraseña');
+    }
 
-    // MOCK TEMPORAL
-    //
-    // En producción:
-    //
-    // POST /v1/auth/password-reset
-    //
-    // auth-service recibe el correo y coordina
-    // internamente el proceso de recuperación.
-    //
-    // notifications-service será responsable
-    // del envío del correo.
+    const request: PasswordResetRequestDto = { email: data.email };
 
-    console.log('Recuperación de contraseña simulada:', request);
+    console.log('Recuperación de contraseña simulada:', request.email);
 
-    await new Promise<void>((resolve) => setTimeout(resolve, 800));
+    await simulateNetwork();
   },
 
   // ---------------------------------------------------------------------------
-  // CREAR CONTRASEÑA CON CÓDIGO DEL CORREO
+  // CREAR CONTRASEÑA CON CÓDIGO DEL CORREO (solo mock)
   // ---------------------------------------------------------------------------
 
   async setPassword(data: SetPasswordData) {
+    if (!FEATURES.SET_PASSWORD) {
+      throw new FeatureUnavailableError('La creación de contraseña desde la app');
+    }
+
     if (!(await isOnline())) {
       throw new Error('Sin conexión. Conéctate a internet para crear tu contraseña.');
     }
@@ -205,18 +192,9 @@ export const authRepository: AuthRepository = {
       password: data.password,
     };
 
-    if (ENV.USE_MOCKS) {
-      await new Promise<void>((resolve) => setTimeout(resolve, 600));
-      if (request.code === MOCK_EXPIRED_SETUP_CODE) throw new ExpiredSetupCodeError();
-      if (request.code !== MOCK_SETUP_CODE) throw new InvalidSetupCodeError();
-      return;
-    }
-
-    try {
-      await httpClient.post(ENDPOINTS.AUTH.SET_PASSWORD, request);
-    } catch (error) {
-      throw toSetPasswordError(error);
-    }
+    await simulateNetwork(600);
+    if (request.code === MOCK_EXPIRED_SETUP_CODE) throw new ExpiredSetupCodeError();
+    if (request.code !== MOCK_SETUP_CODE) throw new InvalidSetupCodeError();
   },
 
   // ---------------------------------------------------------------------------
@@ -225,6 +203,13 @@ export const authRepository: AuthRepository = {
 
   async getStoredUser() {
     await removeLegacySessionData();
+
+    // Un usuario sin token no sirve: la sesión se perdió o venció.
+    const token = await secureStorage.getAccessToken();
+
+    if (!token) {
+      return null;
+    }
 
     return asyncStorage.getItem<User>(StorageKeys.AUTH_USER);
   },

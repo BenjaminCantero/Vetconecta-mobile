@@ -6,37 +6,29 @@
 // -----------------------------------------------------------------------------
 // LOGIN
 // -----------------------------------------------------------------------------
+//
+// POST /v1/auth/login → 201. `identifier` acepta correo o RUT.
+// El backend no entrega refresh token: el JWT dura 15 minutos.
+// No se usa GET /v1/auth/me: hoy responde sin correo ni clientId.
 
 export interface LoginRequestDto {
-  email: string;
+  identifier: string;
   password: string;
 }
 
 export interface LoginResponseDto {
+  id: string;
+  email: string;
+  role: 'owner' | 'vet' | 'reception' | 'admin';
+  status: string;
   accessToken: string;
-  refreshToken: string;
-
-  user: {
-    id: string;
-    email: string;
-    role: 'owner' | 'vet' | 'reception' | 'admin';
-    clientId?: string;
-  };
+  // Aún no viene; el backend debería incluirlo (ver docs/API.md).
+  clientId?: string;
 }
 
 // -----------------------------------------------------------------------------
-// REGISTRO DE DUEÑO
+// REGISTRO DE DUEÑO (solo mock: POST /v1/auth/register es un stub)
 // -----------------------------------------------------------------------------
-//
-// Endpoint público:
-//
-// POST /v1/auth/register
-//
-// RUT, nombres, apellidos y teléfono pertenecen finalmente al dominio
-// clients-pets-service.
-//
-// Mobile no llama directamente a ambos microservicios.
-// auth-service coordina internamente la creación del perfil.
 
 export interface RegisterRequestDto {
   nombres: string;
@@ -47,46 +39,17 @@ export interface RegisterRequestDto {
   password: string;
 }
 
-export interface RegisterResponseDto {
-  id: string;
-  email: string;
-  message?: string;
-}
-
 // -----------------------------------------------------------------------------
-// RECUPERACIÓN DE CONTRASEÑA
+// RECUPERACIÓN DE CONTRASEÑA (solo mock: sin endpoint)
 // -----------------------------------------------------------------------------
-//
-// Endpoint público:
-//
-// POST /v1/auth/password-reset
-//
-// Mobile solicita la recuperación únicamente a auth-service.
-// El envío del correo se coordina internamente con notifications-service.
 
 export interface PasswordResetRequestDto {
   email: string;
 }
 
-export interface PasswordResetResponseDto {
-  message: string;
-}
-
 // -----------------------------------------------------------------------------
-// CREAR CONTRASEÑA CON CÓDIGO
+// CREAR CONTRASEÑA CON CÓDIGO (solo mock: sin endpoint)
 // -----------------------------------------------------------------------------
-//
-// Endpoint público (contrato pendiente de acordar con el equipo Web):
-//
-// POST /v1/auth/set-password
-//
-// La clínica registra al dueño y auth-service le envía un correo con un código
-// y un enlace que abre la app. El dueño ingresa el código y elige su contraseña.
-// Respuestas esperadas:
-// - 204: contraseña creada.
-// - 400 / 422: código incorrecto.
-// - 410: código vencido.
-// - 409: la cuenta ya tiene contraseña.
 
 export interface SetPasswordRequestDto {
   email: string;

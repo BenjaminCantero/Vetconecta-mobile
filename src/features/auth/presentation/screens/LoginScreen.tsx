@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FEATURES } from '../../../../core/config/features';
 import type { RootStackParamList } from '../../../../core/navigation/RootNavigator';
 import { colors } from '../../../../core/theme/colors';
 import { fonts } from '../../../../core/theme/typography';
@@ -163,14 +164,16 @@ export default function LoginScreen() {
               <Text style={styles.rememberText}>Recordarme</Text>
             </Pressable>
 
-            <Pressable
-              onPress={() => navigation.navigate('ForgotPassword' as never)}
-              style={styles.linkButton}
-              accessibilityRole="link"
-              accessibilityLabel="Recuperar contraseña"
-            >
-              <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
-            </Pressable>
+            {FEATURES.PASSWORD_RESET && (
+              <Pressable
+                onPress={() => navigation.navigate('ForgotPassword' as never)}
+                style={styles.linkButton}
+                accessibilityRole="link"
+                accessibilityLabel="Recuperar contraseña"
+              >
+                <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
+              </Pressable>
+            )}
           </View>
 
           {loginError && (
@@ -188,16 +191,24 @@ export default function LoginScreen() {
           />
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>¿Aún no tienes cuenta?</Text>
+            {FEATURES.REGISTER ? (
+              <>
+                <Text style={styles.footerText}>¿Aún no tienes cuenta?</Text>
 
-            <Pressable
-              onPress={() => navigation.navigate('Register' as never)}
-              style={styles.linkButton}
-              accessibilityRole="link"
-              accessibilityLabel="Crear cuenta"
-            >
-              <Text style={styles.footerLink}>Crear cuenta</Text>
-            </Pressable>
+                <Pressable
+                  onPress={() => navigation.navigate('Register' as never)}
+                  style={styles.linkButton}
+                  accessibilityRole="link"
+                  accessibilityLabel="Crear cuenta"
+                >
+                  <Text style={styles.footerLink}>Crear cuenta</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text style={[styles.footerText, { textAlign: 'center' }]}>
+                ¿Aún no tienes cuenta o perdiste tu acceso? Pídeselo a tu clínica.
+              </Text>
+            )}
           </View>
         </View>
       </ScrollView>

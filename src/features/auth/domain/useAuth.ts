@@ -64,7 +64,6 @@ export interface AuthRepository {
   login: (credentials: Credentials) => Promise<{
     user: User;
     accessToken: string;
-    refreshToken: string;
   }>;
 
   register: (data: RegisterData) => Promise<void>;
