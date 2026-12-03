@@ -37,6 +37,12 @@
           "defaultChannel": "recordatorios"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d4d634df-e24e-4a8b-956d-4bf7ffde8140"
+      }
+    },
+    "owner": "beeinx"
   }
 }
